@@ -11,6 +11,15 @@ import { useUpdateRoleMutation } from "../../redux/apis/role_api";
 import { dataURLtoBlob, getFileExtension } from "../../utils/PercentageHandler";
 import { validateLength, validateRequired } from "../../utils/inputValidation";
 
+// Eye icon for the password fields: crossed out while the password is hidden.
+const EyeIcon = ({ open }) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {!open && <path d="M4 4l16 16" />}
+  </svg>
+);
+
 const ProfileModal = ({
   avatarURL,
   setAvatarURL,
@@ -23,6 +32,8 @@ const ProfileModal = ({
   setShowValidation,
   formData,
   setFormData,
+  checked,
+  setChecked,
 }) => {
   const getProfileData = useSelector((state) => state?.user?.profileData);
 
@@ -358,6 +369,211 @@ const ProfileModal = ({
       }
     }
   };
+
+  const cropModal = (
+        <CModal
+          backdrop="static"
+          id="register-page"
+          alignment="center"
+          scrollable
+          visible={visible}
+          aria-labelledby="ScrollingLongContentExampleLabel2"
+        >
+          <CModalBody id="register-page">
+            <input
+              type="file"
+              id="file"
+              ref={fileUploadRef}
+              onChange={handleChange}
+              hidden
+            />
+            <Avatar
+              onCrop={onCrop}
+              onCloe={onClose}
+              name="avatar"
+              width="auto"
+              height={350}
+              border={50}
+              color={[255, 255, 255, 0.6]} // RGBA
+              scale={1.2}
+              rotate={0}
+              label="Upload a Photo"
+            />
+          </CModalBody>
+          <CModalFooter className="d-flex justify-content-between">
+            <CButton color="primary" onClick={() => setVisible(false)}>
+              Cancel
+            </CButton>
+            <CButton color="primary" onClick={() => saveImg()}>
+              Upload
+            </CButton>
+          </CModalFooter>
+        </CModal>
+  );
+
+  // Provider profile, laid out to match the Figma "Provider Profile" frame.
+  if (userType === "provider") {
+    const closeProfile = () => {
+      onCloseModal();
+      setErrors({});
+    };
+    const toggleSetting = (key) =>
+      setChecked?.((prev) => ({ ...prev, [key]: !prev?.[key] }));
+
+    return (
+      <>
+        <CModal
+          size="xl"
+          alignment="center"
+          visible={profileModal}
+          onClose={closeProfile}
+          backdrop="static"
+          className="provider-profile-modal"
+          aria-labelledby="provider-profile-title"
+        >
+          <div className="pp-handle" aria-hidden="true" />
+          <div className="pp-header">
+            <h5 id="provider-profile-title" className="pp-title">Profile</h5>
+            <button type="button" className="pp-close" aria-label="Close" onClick={closeProfile}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="pp-body">
+            <div className="pp-section-title">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+              </svg>
+              <span>Basic User Details</span>
+            </div>
+
+            <div className="pp-card pp-details">
+              <div className="pp-avatar">
+                {avatarURL ? (
+                  <img loading="lazy" src={avatarURL} alt="Avatar" className="pp-avatar-img" />
+                ) : (
+                  <div className="pp-avatar-img pp-avatar-empty" />
+                )}
+                <button type="button" className="pp-camera" aria-label="Change photo" onClick={() => setVisible(true)}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+                    <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+                    <circle cx="12" cy="13.5" r="3.5" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="pp-fields">
+                <div className="pp-row pp-row-names">
+                  <div className="pp-field pp-field-title">
+                    <label className="pp-label">Title <span>*</span></label>
+                    <select className="form-select pp-input" name="title" value={formData?.title || "Mr."} onChange={handleChange}>
+                      <option value="Mr.">Mr.</option>
+                      <option value="Mrs.">Mrs.</option>
+                      <option value="Ms.">Ms.</option>
+                    </select>
+                  </div>
+                  <div className="pp-field">
+                    <label className="pp-label">First Name <span>*</span></label>
+                    <input type="text" className="form-control pp-input" name="first_name" value={formData?.first_name || ""} onChange={handleChange} />
+                    {errors?.first_name && <p className="text-danger mt-1 mb-0 small">{errors.first_name}</p>}
+                  </div>
+                  <div className="pp-field">
+                    <label className="pp-label">Last Name <span>*</span></label>
+                    <input type="text" className="form-control pp-input" name="last_name" value={formData?.last_name || ""} onChange={handleChange} />
+                    {errors?.last_name && <p className="text-danger mt-1 mb-0 small">{errors.last_name}</p>}
+                  </div>
+                </div>
+
+                <div className="pp-row pp-row-passwords">
+                  <div className="pp-field">
+                    <label className="pp-label">Password <span>*</span></label>
+                    <div className="pp-password">
+                      <input
+                        type={toggle ? "text" : "password"}
+                        className="form-control pp-input"
+                        name="password"
+                        autoComplete="new-password"
+                        value={formData?.password || ""}
+                        onChange={handleChange}
+                      />
+                      <button type="button" className="pp-eye" aria-label={toggle ? "Hide password" : "Show password"} onClick={toggler}>
+                        <EyeIcon open={toggle} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="pp-field">
+                    <label className="pp-label">Confirm Password <span>*</span></label>
+                    <div className="pp-password">
+                      <input
+                        type={toggleConfirm ? "text" : "password"}
+                        className="form-control pp-input"
+                        name="confirmPassword"
+                        autoComplete="new-password"
+                        value={formData?.confirmPassword || ""}
+                        onChange={handleChange}
+                      />
+                      <button type="button" className="pp-eye" aria-label={toggleConfirm ? "Hide password" : "Show password"} onClick={togglerConfirm}>
+                        <EyeIcon open={toggleConfirm} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p className="pp-hint">
+                  Password must have at least 8 characters, including number, an uppercase and symbol.
+                </p>
+                {error && <p className="text-danger mb-0 small">{error}</p>}
+              </div>
+            </div>
+
+            <div className="pp-section-title">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              <span>Settings</span>
+            </div>
+
+            <div className="pp-card pp-settings">
+              {[
+                { key: "alertChecked", label: "Alerts", hint: "Keep Taps of all alerts." },
+                { key: "notificationChecked", label: "Notifications", hint: "Keep Taps of all in app Notifications." },
+              ].map(({ key, label, hint }) => (
+                <div className="pp-setting" key={key}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={!!checked?.[key]}
+                    aria-label={label}
+                    className={`pp-switch${checked?.[key] ? " on" : ""}`}
+                    onClick={() => toggleSetting(key)}
+                  >
+                    <span />
+                  </button>
+                  <div>
+                    <div className="pp-setting-label">{label}</div>
+                    <div className="pp-setting-hint">{hint}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pp-footer">
+              <button type="button" className="pp-btn pp-btn-cancel" onClick={closeProfile}>
+                Cancel
+              </button>
+              <button type="button" className="pp-btn pp-btn-save" onClick={handleSave} disabled={btnDisable === true}>
+                Save
+              </button>
+            </div>
+          </div>
+        </CModal>
+        {cropModal}
+      </>
+    );
+  }
 
   return (
     <>
@@ -806,46 +1022,7 @@ const ProfileModal = ({
         </CModal>
       </>
 
-      <>
-        <CModal
-          backdrop="static"
-          id="register-page"
-          alignment="center"
-          scrollable
-          visible={visible}
-          aria-labelledby="ScrollingLongContentExampleLabel2"
-        >
-          <CModalBody id="register-page">
-            <input
-              type="file"
-              id="file"
-              ref={fileUploadRef}
-              onChange={handleChange}
-              hidden
-            />
-            <Avatar
-              onCrop={onCrop}
-              onCloe={onClose}
-              name="avatar"
-              width="auto"
-              height={350}
-              border={50}
-              color={[255, 255, 255, 0.6]} // RGBA
-              scale={1.2}
-              rotate={0}
-              label="Upload a Photo"
-            />
-          </CModalBody>
-          <CModalFooter className="d-flex justify-content-between">
-            <CButton color="primary" onClick={() => setVisible(false)}>
-              Cancel
-            </CButton>
-            <CButton color="primary" onClick={() => saveImg()}>
-              Upload
-            </CButton>
-          </CModalFooter>
-        </CModal>
-      </>
+      {cropModal}
     </>
   );
 };
