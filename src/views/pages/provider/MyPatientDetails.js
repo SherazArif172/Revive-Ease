@@ -52,6 +52,9 @@ import EngagementPatientReport from "../coach/coachPatients/EngagementPatientRep
 import Charts from "./Charts";
 import MDNotes from "./MDNotes";
 import MdNotesCanva from "./MDNotesCanva";
+import WatchlistCanva from "./WatchlistCanva";
+import AddMdNotesCanva from "./AddMdNotesCanva";
+import AddIcon from "../../../assets/icons/plus.png";
 import MonitoringHistory from "./MonitoringHistory";
 
 // Monitoring cards per product. The first key is the large card and is not customisable.
@@ -80,6 +83,8 @@ const MyPatientDetails = () => {
   const [comments, setComments] = useState("");
   const [bottomCanva, setBottomCanva] = useState(false);
   const [mdNotesCanva, setMdNotesCanva] = useState(false);
+  const [watchlistCanva, setWatchlistCanva] = useState(false);
+  const [addMdNotesCanva, setAddMdNotesCanva] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [lastAction, setLastAction] = useState(null);
   const [title, setTitle] = useState("");
@@ -957,7 +962,7 @@ const MyPatientDetails = () => {
               </div>
               <div
                 className="col px-0 my-patiets-tab font-size-16"
-                onClick={() => handleOpenConfirmation()}
+                onClick={() => setWatchlistCanva(true)}
               >
                 <div className="d-flex align-items-center ">
                   <div className="outcome-card-header-cancat"></div>
@@ -1057,6 +1062,16 @@ const MyPatientDetails = () => {
                 </AccordionSummary>
 
                 <AccordionDetails>
+                  <div className="d-flex justify-content-end mb-3">
+                    <button
+                      className="add-practice flex-items-center"
+                      style={{ width: "auto", padding: "0 16px" }}
+                      onClick={() => setAddMdNotesCanva(true)}
+                    >
+                      <img loading="lazy" src={AddIcon} height={14} width={14} alt="" />
+                      <span className="ms-2">Add MD Notes</span>
+                    </button>
+                  </div>
                   <MDNotes
                     mdNotesData={mdNotesData}
                     refetch={refetch}
@@ -1445,6 +1460,21 @@ const MyPatientDetails = () => {
           </COffcanvasBody>
         </COffcanvas>
       </>
+      <AddMdNotesCanva
+        visible={addMdNotesCanva}
+        onClose={() => setAddMdNotesCanva(false)}
+        patientId={patientId}
+        refetch={refetch}
+      />
+      <WatchlistCanva
+        visible={watchlistCanva}
+        onClose={() => setWatchlistCanva(false)}
+        isWatchlisted={messageData?.iswatchlisted === true}
+        onToggleWatchlist={() => {
+          setWatchlistCanva(false);
+          handleOpenConfirmation();
+        }}
+      />
       <ApproveModal
         approveModal={confirmationPopup}
         content={

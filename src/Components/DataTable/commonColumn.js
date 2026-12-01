@@ -10,6 +10,7 @@ import Diagnose from "../../assets/icons/nurse.png";
 import CheckIcon from "../../assets/icons/check.png";
 import Sorticon from "../../assets/icons/sort.png";
 import DeleteIcon from "../../assets/icons/trash-2.png";
+import UserPlus from "../../assets/icons/user-plus.png";
 import { formatDate, formatDateOnly } from "../../utils/dateUtils";
 import ActionCell from "./ActionCell";
 
@@ -624,8 +625,15 @@ export const createColumnsPatientProvider = ({
     },
   ];
 
-// Provider > My Patients. `pending` switches the row menu to "Approve" for the Pending Approval tab.
-export const columnsApproved = ({ handleDiagnosisModal, handleApproveModal, pending = false }) => [
+// Provider > My Patients. `pending` switches the row menu to Approve / Assign Coach / Edit / Delete (per Figma) for the Pending Approval tab.
+export const columnsApproved = ({
+  handleDiagnosisModal,
+  handleApproveModal,
+  handleAssignModal,
+  handleEditModal,
+  handleDeleteModal,
+  pending = false,
+}) => [
   {
     name: (
       <span style={{ cursor: 'pointer', userSelect: 'none' }} >
@@ -732,10 +740,24 @@ export const columnsApproved = ({ handleDiagnosisModal, handleApproveModal, pend
           </CDropdownToggle>
           <CDropdownMenu>
             {pending ? (
-              <CDropdownItem onClick={() => handleApproveModal(row)}>
-                <img loading="lazy" src={CheckIcon} className="me-2" alt="Approve" />
-                Approve
-              </CDropdownItem>
+              <>
+                <CDropdownItem onClick={() => handleApproveModal(row)}>
+                  <img loading="lazy" src={CheckIcon} className="me-2" alt="Approve" />
+                  Approve
+                </CDropdownItem>
+                <CDropdownItem onClick={() => handleAssignModal(row)}>
+                  <img loading="lazy" src={UserPlus} className="me-2" alt="Assign Coach" />
+                  Assign Coach
+                </CDropdownItem>
+                <CDropdownItem onClick={() => handleEditModal(row)}>
+                  <img loading="lazy" src={Edit} className="me-2" alt="Edit" />
+                  Edit
+                </CDropdownItem>
+                <CDropdownItem onClick={() => handleDeleteModal(row)}>
+                  <img loading="lazy" src={DeleteIcon} className="me-2" alt="Delete" />
+                  Delete
+                </CDropdownItem>
+              </>
             ) : (
               <CDropdownItem onClick={() => handleDiagnosisModal(row)}>
                 <img loading="lazy" src={Diagnose} className="me-2" alt="Diagnose" />

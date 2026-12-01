@@ -6,7 +6,11 @@ import { useNavigate } from "react-router-dom";
 import ApproveModal from "../../../Components/Modal/ApproveModal";
 import AssignModal from "../../../Components/Modal/AssignModal";
 import DeleteModal from "../../../Components/Modal/DeleteModal";
-import { useApprovePendingPatientMutation, useGetAllPatientQuery, useGetWatchListedPatientsQuery } from "../../../redux/apis/allPatient_api";
+import ApprovelConfirmationModal from "../../../Components/Modal/ApprovelConfirmationModal";
+import { useApprovePendingPatientMutation, useAssignCoachProviderToPatientMutation, useGetAllPatientQuery, useGetWatchListedPatientsQuery } from "../../../redux/apis/allPatient_api";
+import { useDeleteClinicUserMutation } from "../../../redux/apis/clinic_api";
+import PatientEdit from "../admin/patients/PatientEdit";
+import { toast } from "react-toastify";
 import { useSelector } from "react-redux";
 import customStyles, { customStylesProvider } from "../../../Components/DataTable/CustomStyle";
 import { columnsApproved } from "../../../Components/DataTable/commonColumn";
@@ -45,11 +49,15 @@ const MyPatients = () => {
   const [filterText, setFilterText] = useState("");
   const [filterCanvas, setFilterCanvas] = useState(false);
   const [approveModal, setApproveModal] = useState(false);
+  const [approveSuccessModal, setApproveSuccessModal] = useState(false);
   const [assignModal, setAssignModal] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [selectedRowId, setSelectedRowId] = useState(null);
   const [monthlyReview, setMonthlyReview] = useState(false);
   const [diagnosisModal, setDiagnosisModal] = useState(false);
+  const [editModal, setEditModal] = useState(false);
+  const [selectedRow, setSelectedRow] = useState(null);
+  const [formData, setFormData] = useState({ coach_id: "", provider_id: "" });
 
   const navigate = useNavigate();
   const [pagination, setPagination] = useState({
@@ -108,7 +116,9 @@ const MyPatients = () => {
   }, {
     refetchOnMountOrArgChange: true
   });
-  const [approvePendingPatient, { isSuccess: isSuccessApprove }] = useApprovePendingPatientMutation();
+  const [approvePendingPatient] = useApprovePendingPatientMutation();
+  const [assignCoachProviderToPatient, { isSuccess: isSuccessAssign }] = useAssignCoachProviderToPatientMutation();
+  const [deletePatient, { isSuccess: isSuccessDelete }] = useDeleteClinicUserMutation();
   // eslint-disable-next-line no-unused-vars
   const { data: coachAlertMessage } = useGetCoachAlerLogQuery({ providerId: id });
 
@@ -122,12 +132,20 @@ const MyPatients = () => {
     navigate("/mypatients/details", { state: { patient_id: row._id } });
   };
 
+
   useEffect(() => {
-    if (isSuccessApprove) {
-      setApproveModal(false);
+    if (isSuccessAssign) {
+      toast.success("Coach and provider assigned successfully!");
       refetch();
     }
-  }, [isSuccessApprove]);
+  }, [isSuccessAssign]);
+
+  useEffect(() => {
+    if (isSuccessDelete) {
+      toast.success("Patient deleted successfully!");
+      refetch();
+    }
+  }, [isSuccessDelete]);
 
   useEffect(() => {
     if (pagination) {
@@ -169,6 +187,8 @@ const MyPatients = () => {
 
   const onClose = () => {
     setSelectedRowId(null);
+    setSelectedRow(null);
+    setFormData({ coach_id: "", provider_id: "" });
     setDeleteModal(false);
     setApproveModal(false);
     setAssignModal(false);
@@ -192,14 +212,22 @@ const MyPatients = () => {
     }));
   };
 
-  const handleDeleteModal = (rowId) => {
-    setSelectedRowId(rowId);
+  const handleDeleteModal = (row) => {
+    setSelectedRowId(row?._id);
     setDeleteModal(true);
   };
 
   const handleDeleteConfirm = () => {
+    if (selectedRowId) {
+      deletePatient({ id: selectedRowId, actorId: id, actorType: actorType });
+    }
     setDeleteModal(false);
     setSelectedRowId(null);
+  };
+
+  const handleEditModal = (row) => {
+    setSelectedRowId(row);
+    setEditModal(true);
   };
 
   const handleApproveModal = (rowId) => {
@@ -216,16 +244,33 @@ const MyPatients = () => {
         actorType: actorType
       }
     };
-    approvePendingPatient({ id: selectedRowId, payload: payload });
+    approvePendingPatient({ id: selectedRowId, payload: payload })
+      .unwrap()
+      .then(() => {
+        setApproveModal(false);
+        setSelectedRowId(null);
+        setApproveSuccessModal(true);
+        refetch();
+      })
+      .catch(() => toast.error("Failed to approve patient. Please try again."));
   };
 
-  const handleAssignModal = (rowId) => {
-    setSelectedRowId(rowId);
+  const handleAssignModal = (row) => {
+    setSelectedRowId(row?._id);
+    setSelectedRow(row);
     setAssignModal(true);
   };
   const handleAssignConfirm = () => {
-    setAssignModal(false);
-    setSelectedRowId(null);
+    const payload = {
+      assignCoachProvider: {
+        provider_id: formData?.provider_id || selectedRow?.provider?._id || id,
+        coach_id: formData?.coach_id || selectedRow?.coach?._id,
+        actorId: id,
+        actorType: actorType,
+      },
+    };
+    assignCoachProviderToPatient({ payload, patientId: selectedRowId });
+    onClose();
   };
 
   const handleApplyFilter = () => {
@@ -241,6 +286,7 @@ const MyPatients = () => {
     handleAssignModal,
     handleDeleteModal,
     handleDiagnosisModal,
+    handleEditModal,
     handleSort,
     sortField: sortConfig.field,
     sortDirection: sortConfig.direction,
@@ -476,13 +522,33 @@ const MyPatients = () => {
         selectedRowId={selectedRowId}
         approveModal={approveModal}
         onConfirm={handleApprovalConfirm}
-        content={"Do you want to Approve this Patient?"}
+        content={"Do you really want to Approve this Patient?"}
         onClose={onClose}
+        simpleConfirm
+      />
+      {/* Own close handler: CoreUI's CModal fires onClose whenever it hides, so the shared
+          onClose would run when the Approve modal hides and immediately close this one too. */}
+      <ApprovelConfirmationModal
+        confirmationModal={approveSuccessModal}
+        content={"The Patient Was Approved Successfully."}
+        onClose={() => setApproveSuccessModal(false)}
       />
       <AssignModal
         onClose={onClose}
         onConfirm={handleAssignConfirm}
         assignModal={assignModal}
+        setFormData={setFormData}
+        formData={formData}
+        selectedRow={selectedRow}
+        selectedRowClinicId={selectedRow?.clinic_id}
+        coachFirst
+      />
+      <PatientEdit
+        selectedRowId={selectedRowId}
+        editModal={editModal}
+        setEditModal={setEditModal}
+        onclose={onClose}
+        refetch={refetch}
       />
       <DeleteModal
         onClose={onClose}

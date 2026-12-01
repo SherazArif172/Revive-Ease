@@ -3,7 +3,7 @@ import React, { useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useGetAllProvierListQuery } from "../../redux/apis/provider_api";
 
-const ApproveModal = ({ approveModal, content, selectedRowClinicId, setFormData, selectedRow, formData, onClose, onConfirm, selectedRowId, messageData, watchList, errorMsg }) => {
+const ApproveModal = ({ approveModal, content, selectedRowClinicId, setFormData, selectedRow, formData, onClose, onConfirm, selectedRowId, messageData, watchList, errorMsg, simpleConfirm = false }) => {
 
   const providerList = useSelector((state) => state?.allProvider?.provider?.data);
   const coachList = useSelector((state) => state?.allCoach?.coach);
@@ -39,7 +39,7 @@ const ApproveModal = ({ approveModal, content, selectedRowClinicId, setFormData,
         <CModalBody className="main-modal-body">
           <div>
             <div className="content-modal ">{content && content}</div>
-            {!watchList ? (<>
+            {!watchList && !simpleConfirm ? (<>
 
               <div className="mt-3 d-flex justify-content-center">
                 {errorMsg && (
@@ -99,7 +99,7 @@ const ApproveModal = ({ approveModal, content, selectedRowClinicId, setFormData,
                 onClick={onClose}>
                 Close
               </button>
-              {content === "Do you want to add this to watchlist?" || content == "Do you want to Approve this Patient?" ? (
+              {simpleConfirm || content === "Do you want to add this to watchlist?" || content == "Do you want to Approve this Patient?" ? (
                 <button
 
                   className="modal-assign ms-3 text-white"

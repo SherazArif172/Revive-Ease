@@ -4,7 +4,7 @@ import { useGetAllProvierListQuery, } from "../../redux/apis/provider_api";
 import { useGetAllCoachQuery } from "../../redux/apis/allCoach_api";
 import { useSelector } from "react-redux";
 
-const AssignModal = ({ onClose, assignModal, onConfirm, setFormData, formData, selectedRowClinicId, selectedRow }) => {
+const AssignModal = ({ onClose, assignModal, onConfirm, setFormData, formData, selectedRowClinicId, selectedRow, coachFirst = false }) => {
 
   const providerList = useSelector((state) => state?.allProvider?.provider?.data);
   const coachList = useSelector((state) => state?.allCoach?.coach);
@@ -29,6 +29,47 @@ const AssignModal = ({ onClose, assignModal, onConfirm, setFormData, formData, s
     }));
   };
 
+  const providerField = (
+    <div className="my-3">
+      <label className="rv-label-newpractice py-2">Provider</label>
+      <select
+        className="form-select form-control-input"
+        name="provider_id"
+        value={formData?.provider_id}
+        defaultValue={selectedRow?.provider?._id}
+        onChange={handleInputChange}
+      >
+        <option value="">Select Provider</option>
+        {providerList && providerList.map((provider, index) => (
+          <option key={index} value={provider?._id}>
+            {provider?.last_name} {provider?.middle_name.charAt(0).toUpperCase()} {provider?.first_name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  // Clinic admins only assign a provider.
+  const coachField = userType === "clinic admin" ? null : (
+    <div>
+      <label className="rv-label-newpractice py-2">Coach</label>
+      <select
+        className="form-select form-control-input"
+        name="coach_id"
+        value={formData?.coach_id}
+        defaultValue={selectedRow?.coach?._id}
+        onChange={handleInputChange}
+      >
+        <option value="">Select Coach</option>
+        {coachList && coachList.map((coach, index) => (
+          <option key={index} value={coach?._id}>
+            {coach?.last_name} {coach?.middle_name.charAt(0).toUpperCase()} {coach?.first_name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
     <>
       <CModal
@@ -42,46 +83,12 @@ const AssignModal = ({ onClose, assignModal, onConfirm, setFormData, formData, s
         </div>
         <CModalBody className="main-modal-body">
           <div style={{ width: "400px" }}>
-            <p className="text-center fw-bold">
+            <p className={coachFirst ? "text-start mb-3" : "text-center fw-bold"}>
               {userType === "clinic admin" ? "Select the Provider to be assigned." : "Select the Provider and Coach to be assigned."}
             </p>
 
             <div className="text-start">
-              <div className="my-3">
-                <label className="rv-label-newpractice py-2">Provider</label>
-                <select
-                  className="form-select form-control-input"
-                  name="provider_id"
-                  value={formData?.provider_id}
-                  defaultValue={selectedRow?.provider?._id}
-                  onChange={handleInputChange}
-                >
-                  <option value="">Select Provider</option>
-                  {providerList && providerList.map((provider, index) => (
-                    <option key={index} value={provider?._id}>
-                      {provider?.last_name} {provider?.middle_name.charAt(0).toUpperCase()} {provider?.first_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {userType === "clinic admin" ? null :
-                <div>
-                  <label className="rv-label-newpractice py-2">Coach</label>
-                  <select
-                    className="form-select form-control-input"
-                    name="coach_id"
-                    value={formData?.coach_id}
-                    defaultValue={selectedRow?.coach?._id}
-                    onChange={handleInputChange}
-                  >
-                    <option value="">Select Coach</option>
-                    {coachList && coachList.map((coach, index) => (
-                      <option key={index} value={coach?._id}>
-                        {coach?.last_name} {coach?.middle_name.charAt(0).toUpperCase()} {coach?.first_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>}
+              {coachFirst ? <>{coachField}{providerField}</> : <>{providerField}{coachField}</>}
             </div>
 
             <div className="d-flex justify-content-center col-md-12 py-3">
