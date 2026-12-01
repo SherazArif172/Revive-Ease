@@ -97,7 +97,9 @@ const AppHeaderDropdown = ({ setAvatarURL, avatarURL }) => {
   };
 
   const logoutHandler = () => {
+    const mockRole = localStorage.getItem("mockRole"); // sample-data mode: remember the role across logout
     localStorage.clear();
+    if (mockRole) localStorage.setItem("mockRole", mockRole);
     clearRememberMeData(); // Clear remember me cookies
     dispatch({ type: "auth/logout" }); // Reset Redux store
     persistor.purge();
