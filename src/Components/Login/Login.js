@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useDispatch } from 'react-redux';
 import { useNavigate } from "react-router-dom";
 import { setUserData } from "../../redux/reducers/userReducer";
+import { MOCK_ENABLED, MOCK_HOME, mockRoleFromEmail, mockUser } from "../../mocks";
 import { useLoginMutation } from "../../redux/apis/login_api";
 import { getToken } from "firebase/messaging";
 import { messaging } from "../../firebase/confiq";
@@ -134,6 +135,17 @@ const Login = () => {
     const emailValidate = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(.\w{2,3})+$/;
     if (!emailValidate.test(email)) {
       handleError("Please enter a valid email address *");
+      return;
+    }
+
+    // Sample-data mode: any email/password signs in; the role comes from the email or the last role used.
+    if (MOCK_ENABLED) {
+      const role = mockRoleFromEmail(email);
+      localStorage.setItem("mockRole", role);
+      const user = mockUser();
+      localStorage.setItem("token", user.token);
+      dispatch(setUserData({ ...user, email, userData: { ...user.userData, email } }));
+      navigate(MOCK_HOME[role] || "/patients");
       return;
     }
 

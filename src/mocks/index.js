@@ -16,6 +16,26 @@ export const getMockRole = () => {
   }
 };
 
+// Landing page per role after login.
+export const MOCK_HOME = {
+  admin: "/clinics",
+  "sub admin": "/clinics",
+  coach: "/coachPatients",
+  provider: "/mypatients",
+  "clinic admin": "/patients",
+};
+
+// Sample-mode login: pick the role from the email (e.g. provider@x.com), else keep the last role used.
+export const mockRoleFromEmail = (email = "") => {
+  const name = String(email).toLowerCase().split("@")[0];
+  if (/sub[ ._-]?admin/.test(name)) return "sub admin";
+  if (/clinic/.test(name)) return "clinic admin";
+  if (/provider|doctor|dr[._-]/.test(name)) return "provider";
+  if (/coach/.test(name)) return "coach";
+  if (/admin/.test(name)) return "admin";
+  return getMockRole();
+};
+
 export const mockUser = () => ({
   email: "demo@reviveease.com",
   userType: getMockRole(),

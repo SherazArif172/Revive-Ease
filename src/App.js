@@ -8,11 +8,8 @@ import Reset from "./Components/Login/Reset";
 import ResetMessage from "./Components/Login/ResetSend";
 import ProtectedRoute from "./ProtectedRoute";
 import { setRememberedUserData, setAutoLoginAttempted, setUserData } from "./redux/reducers/userReducer";
-import { MOCK_ENABLED, mockUser, getMockRole } from "./mocks";
-
-const MOCK_HOME = { admin: "/clinics", "sub admin": "/clinics", coach: "/coachPatients", provider: "/mypatients" };
+import { MOCK_ENABLED, MOCK_HOME, mockUser, getMockRole } from "./mocks";
 import { getRememberMeData } from "./utils/cookieUtils";
-// eslint-disable-next-line no-unused-vars
 const Login = React.lazy(() => import("./Components/Login/Login"));
 const DefaultLogin = React.lazy(() =>
   import("./Components/Login/DefaultLogin")
@@ -27,14 +24,17 @@ const LoadingSpinner = () => (
 
 function App() {
   const dispatch = useDispatch();
-  const { token, autoLoginAttempted } = useSelector((state) => state.user);
+  const { token, autoLoginAttempted, userType } = useSelector((state) => state.user);
 
-  // TEMP: seed a fake logged-in user for dummy-data preview
+  // Sample-data mode: remember ?role= from the first URL, and keep a sample user logged in across
+  // refreshes only if they logged in before (Logout clears the token, so the Login page shows).
+  if (MOCK_ENABLED) getMockRole();
+  const urlRole = MOCK_ENABLED ? new URLSearchParams(window.location.search).get("role") : null;
   useEffect(() => {
     if (MOCK_ENABLED) {
-      const u = mockUser();
-      localStorage.setItem("token", u.token);
-      dispatch(setUserData(u));
+      if (localStorage.getItem("token")) {
+        dispatch(setUserData(mockUser()));
+      }
       dispatch(setAutoLoginAttempted(true));
     }
   }, [dispatch]);
@@ -66,9 +66,20 @@ function App() {
           <Suspense fallback={<LoadingSpinner />}>
             <Routes>
               <Route path="/" element={<DefaultLogin />}>
-                {/* TEMP: login disabled, "/" goes straight to dashboard */}
-                {/* <Route index element={<Login />} /> */}
-                <Route index element={<Navigate to={MOCK_HOME[getMockRole()] || "/patients"} replace />} />
+                {/* "/?role=provider" (sample mode): that role's home page, which signs in as it.
+                    Logged in already: their home page. Otherwise: Login. */}
+                <Route
+                  index
+                  element={
+                    urlRole && MOCK_HOME[urlRole] ? (
+                      <Navigate to={`${MOCK_HOME[urlRole]}?role=${encodeURIComponent(urlRole)}`} replace />
+                    ) : token ? (
+                      <Navigate to={MOCK_HOME[userType] || "/patients"} replace />
+                    ) : (
+                      <Login />
+                    )
+                  }
+                />
                 <Route path="reset-password" element={<Reset />} />
                 <Route path="reset" element={<ResetMessage />} />
                 <Route path="change-password/:id?" element={<ChangePassword />} />
