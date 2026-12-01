@@ -3342,3 +3342,126 @@ div h3.MuiAccordion-heading span svg {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Sign-Off listing (Figma "Sign-Off")
+// ---------------------------------------------------------------------------
+.signoff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.signoff-back {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #14142b;
+}
+
+.signoff-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #14142b;
+}
+
+.signoff-date-range {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  .react-datepicker-wrapper {
+    width: auto;
+  }
+}
+
+.signoff-date-label {
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: #14142b;
+}
+
+.signoff-date-input {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 52px;
+  padding: 0 18px;
+  border: 1px solid #d9dbe9;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 15px;
+  color: #4e4b66;
+
+  svg {
+    color: #2f7c9c;
+  }
+}
+
+.signoff-patient-link {
+  color: #2a6bd1;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.signoff-pain-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: #4e4b66;
+}
+
+.signoff-trend {
+  font-size: 11px;
+  font-weight: 500;
+
+  &.up {
+    color: #3f7e1e;
+  }
+
+  &.down {
+    color: #a61b1b;
+  }
+}
+
+.signoff-summary {
+  padding: 8px 0;
+  font-weight: 400;
+  line-height: 20px;
+  color: #14142b;
+}
+
+.signoff-review {
+  font-weight: 600;
+  color: #2f7c9c;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.signoff-btn {
+  height: 49px;
+  padding: 10px 20px;
+  font-size: 15px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.signoff-btn-continue {
+  border: none;
+  background: #f08a2c;
+  color: #fff;
+  box-shadow: 2px 3px 4px 0 #00000014;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+}

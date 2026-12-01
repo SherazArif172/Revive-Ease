@@ -162,13 +162,15 @@ export const patientSlice = createApi({
 
 
     getSignOffPatients: builder.query({
-      query: ({ provider_id, clinic_id, provider_name, month, status, page, rowsPerPage, include_notifications }) => {
+      query: ({ provider_id, clinic_id, provider_name, month, start_date, end_date, status, page, rowsPerPage, include_notifications }) => {
         const params = new URLSearchParams();
 
         // Add all parameters that have values
         if (provider_id) params.append('provider_id', provider_id);
         if (clinic_id) params.append('clinic_id', clinic_id);
         if (month) params.append('month', month);
+        if (start_date) params.append('start_date', start_date);
+        if (end_date) params.append('end_date', end_date);
         if (provider_name) params.append('provider_name', provider_name);
         if (status) params.append('status', status);
         params.append('page', page);

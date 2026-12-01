@@ -343,6 +343,7 @@ const signOffList = (params) => {
       latestPainScore: { value: 28 + ((i * 7) % 40), date: daysAgo(i % 3) },
       painScoreComparison: { trend: i % 3 === 0 ? "up" : "down", percentage: 6 + ((i * 5) % 22) },
       currentMonthProviderDecision: decision,
+      engagement: ["Good", "Average", "Poor"][i % 3],
       signOffRequests: [
         {
           _id: `signoff-${p._id}`,

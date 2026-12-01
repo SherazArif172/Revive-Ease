@@ -10,17 +10,39 @@ import DataTable from "react-data-table-component";
 import DatePicker from "react-datepicker";
 import { useNavigate, useLocation } from "react-router-dom";
 import customStyles from "../../../Components/DataTable/CustomStyle";
-import BackArrow from "../../../assets/icons/backArrow.png";
 import flag from "../../../assets/icons/Vector.png";
 import statsDown from "../../../assets/icons/statsDown.png";
 import statsUp from "../../../assets/icons/statsUp.png";
-import BlockKeyboardInput from "../../../utils/BlockKeyboardInput";
 import { useAssignCoachProviderToPatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation } from "../../../redux/apis/allPatient_api";
 import { useSelector } from "react-redux";
 import PaginationComponent from "../../../utils/Pagination";
 import { toast } from "react-toastify";
 import { useGetAllProvierListQuery } from "../../../redux/apis/provider_api";
 import { useNotifications } from "../../../Components/header/Notifications";
+
+// Figma colours for the Engagement column.
+const ENGAGEMENT_COLORS = { Good: "#3F7E1E", Average: "#9A8F1C", Poor: "#A61B1B" };
+
+const formatDate = (date) =>
+  date
+    ? `${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}/${date.getFullYear()}`
+    : "";
+
+const toApiDate = (date) =>
+  date
+    ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+    : undefined;
+
+// Read-only box from the Figma: "MM/DD/YYYY -MM/DD/YYYY" with a calendar icon.
+const DateRangeInput = React.forwardRef(({ value, onClick, startDate, endDate }, ref) => (
+  <button type="button" className="signoff-date-input" onClick={onClick} ref={ref}>
+    <span>{startDate ? `${formatDate(startDate)} -${formatDate(endDate)}` : value || "Select dates"}</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1zm13 8H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9zM8 13h3v3H8v-3z" />
+    </svg>
+  </button>
+));
+DateRangeInput.displayName = "DateRangeInput";
 const SignOffListing = () => {
 
   const [selectedRows, setSelectedRows] = useState([]);
@@ -29,7 +51,14 @@ const SignOffListing = () => {
   const [showReviewCanvas, setShowReviewCanvas] = useState(false);
   const [providerComments, setProviderComments] = useState("");
   const [selectedPatientForReview, setSelectedPatientForReview] = useState(null);
-  const [selectedMonth, setSelectedMonth] = useState(new Date()); // Current date
+  // Date range from the Figma; defaults to the 1st of this month through today.
+  const [dateRange, setDateRange] = useState(() => {
+    const today = new Date();
+    return [new Date(today.getFullYear(), today.getMonth(), 1), today];
+  });
+  const [startDate, endDate] = dateRange;
+  // The API filters by month, so the month comes from the range's start date.
+  const selectedMonth = startDate;
   const [selectedProvider, setSelectedProvider] = useState("");
   const [isProviderLoading, setIsProviderLoading] = useState(false);
   const user = useSelector((state) => state?.user);
@@ -80,6 +109,8 @@ const SignOffListing = () => {
   // Create query params based on user type
   const queryParams = {
     month: formatMonthForAPI(selectedMonth),
+    start_date: toApiDate(startDate),
+    end_date: toApiDate(endDate),
     page,
     rowsPerPage,
     provider_name: selectedProvider
@@ -188,40 +219,49 @@ const SignOffListing = () => {
       });
     }
   }, [location?.state?.focusPatientId, signOffList?.patients, navigate, location.pathname, location.state]);
+  const isClinicAdmin = user?.userType === "clinic admin";
+
   const columns = [
     {
       name: 'Patient Name',
       selector: row => row.name,
       sortable: true,
-      width: '200px',
+      minWidth: '230px',
       cell: row => (
-        <div className="d-flex align-items-center gap-2">
-          <span className=" ">
-            {row.name}
-          </span>
+        <div className="d-flex align-items-center gap-3">
+          {isClinicAdmin ? (
+            <span>{row.name}</span>
+          ) : (
+            <span
+              className="signoff-patient-link"
+              role="link"
+              tabIndex={0}
+              onClick={() => navigate("/mypatients/details", { state: { patient_id: row._id } })}
+            >
+              {row.name}
+            </span>
+          )}
           {row?.latestEscalation?.status === "In Review" && <img src={flag} alt="flag" width="16" height="16" />}
         </div>
       )
     },
-
-
     {
       name: 'Pain Score',
       selector: row => row.latestPainScore?.value,
-      width: '120px',
+      width: '150px',
       sortable: true,
       cell: row => (
-        <div className="d-flex align-items-center gap-2">
-          <span className="fs-14 fw-semibold">{row.latestPainScore?.value}</span>
+        <div className="d-flex align-items-center gap-3">
+          <span className="signoff-pain-value">{row.latestPainScore?.value}</span>
           {row.painScoreComparison && (
             <div className="d-flex align-items-center gap-1">
               <img
                 src={row.painScoreComparison.trend === "up" ? statsUp : statsDown}
                 alt="trend"
-                height={14}
-                width={21}
+                height={10}
+                width={16}
               />
-              <span className={row.painScoreComparison.trend === "up" ? "text-success " : "text-danger"}>
+              <span className={`signoff-trend ${row.painScoreComparison.trend === "up" ? "up" : "down"}`}>
                 {row.painScoreComparison.percentage}%
               </span>
             </div>
@@ -229,53 +269,62 @@ const SignOffListing = () => {
         </div>
       )
     },
-
     {
-      name: 'Status',
-      selector: row => row?.currentMonthProviderDecision,
+      name: 'Engagement',
+      selector: row => row?.engagement,
       width: '150px',
       cell: row => (
-        <p className="text-secondary mb-0">
-          {row?.currentMonthProviderDecision}
-        </p>
+        <span style={{ color: ENGAGEMENT_COLORS[row?.engagement] || "#6E7191", fontWeight: 600 }}>
+          {row?.engagement || "-"}
+        </span>
       )
     },
-    {
-      name: 'Sign-Off Comments',
-      selector: row => row?.signOffRequests?.comment_to_coach,
-      grow: 4,
-      cell: row => (
-        <p className="text-secondary mb-0">
-          {row?.signOffRequests[0]?.comment_to_coach}
-        </p>
-      )
-    },
+    // Clinic admins still see the decision and sign-off comments (not part of the provider Figma).
+    ...(isClinicAdmin
+      ? [
+          {
+            name: 'Status',
+            selector: row => row?.currentMonthProviderDecision,
+            width: '150px',
+            cell: row => <p className="text-secondary mb-0">{row?.currentMonthProviderDecision}</p>
+          },
+          {
+            name: 'Sign-Off Comments',
+            selector: row => row?.signOffRequests?.[0]?.comment_to_coach,
+            grow: 3,
+            cell: row => <p className="text-secondary mb-0">{row?.signOffRequests?.[0]?.comment_to_coach}</p>
+          },
+        ]
+      : []),
     {
       name: 'Coach Summary',
       selector: row => row.latestEscalation ? row?.latestEscalation?.comment_to_provider : row?.latestCoachReport?.description,
       grow: 4,
+      wrap: true,
       cell: row => (
-        <p className="text-secondary mb-0">
+        <p className="signoff-summary mb-0">
           {row.latestEscalation ? row?.latestEscalation?.comment_to_provider : row.latestCoachReport?.description}
         </p>
       )
     },
-
     {
       name: 'Action',
       width: '120px',
       cell: (row) => (
-        <span
-          className="fw-bold"
-          style={{ cursor: "pointer", textDecoration: "underline", color: "#007E9E" }}
-          onClick={() => handleReviewClick(row)}
-        >
+        <span className="signoff-review" onClick={() => handleReviewClick(row)}>
           Review
         </span>
       )
     }
   ];
 
+  // Flagged (in review) rows get the light pink background from the Figma.
+  const conditionalRowStyles = [
+    {
+      when: row => row?.latestEscalation?.status === "In Review",
+      style: { backgroundColor: "#FDF8F6" },
+    },
+  ];
 
   const handleRowSelected = React.useCallback(state => {
     setSelectedRows(state.selectedRows);
@@ -465,64 +514,51 @@ const SignOffListing = () => {
 
   return (
     <>
-      <div className="d-flex justify-content-between align-items-center mt-2">
-        <div className="px-2 pointer" onClick={handleBack}>
-          <img
-            loading="lazy"
-            src={BackArrow}
-            height={16}
-            width={9.6}
-            alt="Back Arrow"
-
-          />
-          <strong className="px-2">Back</strong>
-        </div>
-        <div className="d-flex align-items-center gap-3">
+      <div className="signoff-header">
+        <button type="button" className="signoff-back" onClick={handleBack} aria-label="Back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          <h4 className="signoff-title">Sign-Off</h4>
+        </button>
+        <div className="d-flex align-items-center gap-3 flex-wrap">
           {/* Provider Selection - Only visible to clinic admin */}
-          {user?.userType === "clinic admin" && (
+          {isClinicAdmin && (
             <>
-              <label className="rv-label-newpractice mb-0 fw-bold">Select Provider</label>
-              <div className="form-group has-search-right mt-2">
-                <select
-                  style={{ width: "200px" }}
-                  className="form-select form-control-input"
-                  name="provider"
-                  value={selectedProvider}
-                  disabled={isProviderLoading}
-                  onChange={(e) => setSelectedProvider(e.target.value)}
-                >
-                  <option value="">All Providers</option>
-                  {providerList && providerList.map((provider, index) => (
-                    <option key={index} value={`${provider?.last_name} ${provider?.middle_name} ${provider?.first_name}`}>
-                      {provider?.last_name} {provider?.middle_name?.charAt(0)?.toUpperCase()} {provider?.first_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
+              <label className="signoff-date-label mb-0">Select Provider</label>
+              <select
+                style={{ width: "200px" }}
+                className="form-select form-control-input"
+                name="provider"
+                value={selectedProvider}
+                disabled={isProviderLoading}
+                onChange={(e) => setSelectedProvider(e.target.value)}
+              >
+                <option value="">All Providers</option>
+                {providerList && providerList.map((provider, index) => (
+                  <option key={index} value={`${provider?.last_name} ${provider?.middle_name} ${provider?.first_name}`}>
+                    {provider?.last_name} {provider?.middle_name?.charAt(0)?.toUpperCase()} {provider?.first_name}
+                  </option>
+                ))}
+              </select>
             </>
           )}
 
-          <label className="rv-label-newpractice mb-0 fw-bold">Select Month</label>
-          <div className="form-group has-search-right mb-0">
-            <DatePicker
-              customInput={<BlockKeyboardInput />}
-              selected={selectedMonth}
-              onChange={(date) => {
-                // If date is null (cleared), set to current month
-                if (date === null) {
-                  setSelectedMonth(new Date());
-                } else {
-                  setSelectedMonth(date);
-                }
-              }}
-              dateFormat="MMMM yyyy"
-              showMonthYearPicker
-              className="form-control input-dt shadow"
-              maxDate={maxMonth}
-              placeholderText="Select month"
-              isClearable
-            />
+          <div className="signoff-date-range">
+          <label className="signoff-date-label mb-0">Date Range:</label>
+          <DatePicker
+            selectsRange
+            startDate={startDate}
+            endDate={endDate}
+            onChange={(range) => setDateRange(range)}
+            onCalendarClose={() => {
+              // Picking only a start date: treat it as a single-day range.
+              if (startDate && !endDate) setDateRange([startDate, startDate]);
+            }}
+            maxDate={maxMonth}
+            customInput={<DateRangeInput startDate={startDate} endDate={endDate} />}
+            popperPlacement="bottom-end"
+          />
           </div>
         </div>
       </div>
@@ -536,6 +572,7 @@ const SignOffListing = () => {
           onSelectedRowsChange={handleRowSelected}
           clearSelectedRows={toggleCleared}
           customStyles={customStyles}
+          conditionalRowStyles={conditionalRowStyles}
           contextActions={user?.userType === "provider" ? contextActions : undefined}
           highlightOnHover
           responsive
@@ -553,14 +590,14 @@ const SignOffListing = () => {
 
       <div className="d-flex justify-content-end gap-3 mt-4">
         <button
-          className="btn-bg-orange-color"
+          className="btn-bg-orange-color signoff-btn"
           disabled={selectedRows.length === 0}
           onClick={handleDiscontinueRTM}
         >
           Discontinue RTM
         </button>
         <button
-          className="btn-bg-green-color"
+          className="signoff-btn signoff-btn-continue"
           disabled={selectedRows.length === 0}
           onClick={handleContinueRTM}
         >
