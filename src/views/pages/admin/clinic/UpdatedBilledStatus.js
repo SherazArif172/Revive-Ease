@@ -2,7 +2,7 @@ import { CModal, CModalBody, CModalTitle } from '@coreui/react';
 import { saveAs } from "file-saver";
 import JSZip from "jszip";
 import React, { useEffect, useRef, useState } from 'react';
-import DataTable from 'react-data-table-component';
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { toast } from "react-toastify";

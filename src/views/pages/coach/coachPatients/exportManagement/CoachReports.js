@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../../Components/DataTable/DataTable";
 import Sorticon from "../../../../../assets/icons/sort.png";
 import { customStylesCoachReport } from "../../../../../Components/DataTable/CustomStyle";
 import { useGetPatientByIdQuery } from "../../../../../redux/apis/allPatient_api";

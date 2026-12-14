@@ -18,7 +18,7 @@ import FilterCanvas from "../../../Components/DataTable/FilterCanva";
 import { useGetCoachAlerLogQuery } from "../../../redux/apis/patient_coach_api";
 import { formatDate } from "../../../utils/dateUtils";
 import MonthlyReview from "./MonthlyReview";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../Components/DataTable/DataTable";
 import Sorticon from "../../../assets/icons/sort.png";
 import RightArrow from "../../../assets/icons/chevron-right.png";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -39,13 +39,16 @@ const MyPatients = () => {
 
   const [currentTab, setCurrentTab] = useState("Approved");
   const [addPatientModal, setAddPatientModal] = useState(false);
-  const getPatientList = useSelector((state) =>
-    currentTab === "Approved" ? state?.allPatients?.patients?.approved : state?.allPatients?.patients?.pending
-  );
+  const patientsFromStore = useSelector((state) => state?.allPatients?.patients);
   const alertMessage = useSelector((state) => state?.allCoach?.alertLog?.alertData);
   const coachList = useSelector((state) => state?.allCoach?.coach);
   const id = useSelector((state) => state?.user?.id);
   const actorType = useSelector((state) => state.user?.userType);
+  // Provider's clinic code (e.g. "XFO5"): both Approved and Pending lists come from
+  // GET /allpatient?clinic_id=<code> (response has both `approved` and `pending`).
+  const providerClinicId = useSelector(
+    (state) => state?.user?.profileData?.clinic_id || state?.user?.userData?.clinic_id
+  );
   const [filterText, setFilterText] = useState("");
   const [filterCanvas, setFilterCanvas] = useState(false);
   const [approveModal, setApproveModal] = useState(false);
@@ -72,6 +75,7 @@ const MyPatients = () => {
     status: "",
     diagnosis: "",
     insurance: "",
+    product: "",
     userId: "",
     userName: "",
     coachNotAssigned: false
@@ -84,6 +88,7 @@ const MyPatients = () => {
     coachName: "",
     diagnosis: "",
     insurance: "",
+    product: "",
     registrationDateFrom: "",
     registrationDateTo: "",
     coachNotAssigned: false,
@@ -107,15 +112,24 @@ const MyPatients = () => {
   const { data, refetch, isLoading: isPatientLoading } = useGetAllPatientQuery({
     filterText,
     filter,
-    providerId: id,
+    // Approved + Pending: GET /allpatient?clinic_id=<provider clinic id>
+    // (falls back to providerObjectId only if the clinic code is missing)
+    ...(providerClinicId ? { clinic_id: providerClinicId } : { providerId: id }),
     page: filterText !== "" ? 1 : pagination?.currentPage,
     rowsPerPage: filterText !== "" ? 10 : pagination?.rowsPerPage,
     currentTab,
     sortField: sortConfig.field,
     sortDirection: sortConfig.direction,
   }, {
-    refetchOnMountOrArgChange: true
+    // Use the cached list when returning from a patient; RTK Query refetches
+    // automatically when the search/filter/tab/page changes, and after
+    // approve/assign/delete/add (explicit refetch + 'Patients' tag).
+    refetchOnMountOrArgChange: false
   });
+  const patientsSource = data || patientsFromStore;
+  const getPatientList =
+    currentTab === "Approved" ? patientsSource?.approved : patientsSource?.pending;
+
   const [approvePendingPatient] = useApprovePendingPatientMutation();
   const [assignCoachProviderToPatient, { isSuccess: isSuccessAssign }] = useAssignCoachProviderToPatientMutation();
   const [deletePatient, { isSuccess: isSuccessDelete }] = useDeleteClinicUserMutation();
@@ -161,6 +175,7 @@ const MyPatients = () => {
       userId: '',
       diagnosis: "",
       insurance: "",
+      product: "",
       userName: '',
       coachNotAssigned: false,
     });
@@ -170,6 +185,7 @@ const MyPatients = () => {
       coachName: "",
       diagnosis: "",
       insurance: "",
+      product: "",
       registrationDateFrom: "",
       registrationDateTo: "",
       coachNotAssigned: false,
@@ -179,11 +195,8 @@ const MyPatients = () => {
     handleClear();
   }, []);
 
-  useEffect(() => {
-    if (filterText || filterText === "" || filter) {
-      refetch();
-    }
-  }, [filterText, filter]);
+  // (No manual refetch on search/filter change: they are query args, so RTK Query
+  // fetches automatically, and serves the cache when nothing changed.)
 
   const onClose = () => {
     setSelectedRowId(null);
@@ -232,23 +245,28 @@ const MyPatients = () => {
 
   const handleApproveModal = (rowId) => {
     setSelectedRowId(rowId._id);
+    setSelectedRow(rowId);
     setApproveModal(true);
   };
 
   const handleApprovalConfirm = () => {
     if (!selectedRowId) return;
+    // PUT /updateroleuser/<patient_id>
+    // { actorId, actorType, approvePatient: { approval: "approved", provider_id } }
     const payload = {
+      actorId: id,
+      actorType: actorType,
       approvePatient: {
-        status: "active",
-        actorId: id,
-        actorType: actorType
-      }
+        approval: "approved",
+        provider_id: id,
+      },
     };
     approvePendingPatient({ id: selectedRowId, payload: payload })
       .unwrap()
       .then(() => {
         setApproveModal(false);
         setSelectedRowId(null);
+        setSelectedRow(null);
         setApproveSuccessModal(true);
         refetch();
       })
@@ -261,12 +279,13 @@ const MyPatients = () => {
     setAssignModal(true);
   };
   const handleAssignConfirm = () => {
+    // Backend format: actorId / actorType at the top level, ids inside assignCoachProvider.
     const payload = {
+      actorId: id,
+      actorType: actorType,
       assignCoachProvider: {
         provider_id: formData?.provider_id || selectedRow?.provider?._id || id,
         coach_id: formData?.coach_id || selectedRow?.coach?._id,
-        actorId: id,
-        actorType: actorType,
       },
     };
     assignCoachProviderToPatient({ payload, patientId: selectedRowId });
@@ -303,7 +322,7 @@ const MyPatients = () => {
           style={{ cursor: 'pointer' }}
           onClick={() => navigateMypatientDetail(row)}
         >
-          {`${row?.last_name ? row?.last_name : ''} ${row?.middle_name ? row?.middle_name?.charAt(0)?.toUpperCase() : ''} ${row?.first_name ? row?.first_name : ''}`}
+          {[row?.first_name, row?.last_name].filter(Boolean).join(" ") || "--"}
         </div>
       ),
       sortable: true,
@@ -313,9 +332,8 @@ const MyPatients = () => {
       name: 'Location',
       selector: (row) => row?.city,
       cell: (row) => {
-        const loc = row?.address_line_1
-          ? `${row?.city || ''}${row?.city && row?.state ? ', ' : ''}${row?.state || ''}${row?.city || row?.state ? ', USA' : ''}`
-          : '';
+        // Only what the backend has (city, state, country) — no hard-coded country.
+        const loc = [row?.city, row?.state, row?.country].filter(Boolean).join(", ") || "--";
         return (
           <div
             className="d-flex justify-content-between align-items-center w-100"
@@ -366,7 +384,7 @@ const MyPatients = () => {
           <div className="d-flex flex-wrap align-items-center justify-content-between mx-2">
             <div className="flex-grow-1 me-3 mb-2">
               <FilterComponent
-                placeholder={"Search patient by name"}
+                placeholder={"Search Patient by name & email"}
                 onFilter={(e) => setFilterText(e.target.value)}
                 filterText={filterText}
               />
@@ -503,6 +521,7 @@ const MyPatients = () => {
 
       <>
         <FilterCanvas
+          showProduct
           visible={filterCanvas}
           setVisible={setFilterCanvas}
           handleDateChange={handleDateChange}
@@ -569,6 +588,15 @@ const MyPatients = () => {
         visible={addPatientModal}
         setVisible={setAddPatientModal}
         refetch={refetch}
+        onAdded={(res) => {
+          // Show the new patient: clear the search and open the tab it lands in.
+          // New patients are pending unless the response says they're approved.
+          const newPatient = res?.data?.user || res?.data || res?.user || {};
+          const approved = newPatient?.isApproved === true || newPatient?.isApproved === "true";
+          setFilterText("");
+          setPagination((prev) => ({ ...prev, currentPage: 1 }));
+          setCurrentTab(approved ? "Approved" : "Pending Approval");
+        }}
       />
     </>
   );

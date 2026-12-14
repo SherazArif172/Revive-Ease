@@ -59,7 +59,7 @@ export const NotificationProvider = ({ children }) => {
                 escalationId: escalation._id,
                 escalatedBy: escalation.escalatedBy,
                 escalatedTo: escalation.escalatedTo,
-                comment: escalation.comment_to_provider,
+                comment: escalation.comment_to_provider || escalation.coachSummary,
                 status: escalation.status,
                 isAcknowledged: escalation.isAcknowledged,
                 acknowledgedBy: escalation.acknowledgedBy,
@@ -135,11 +135,27 @@ export const NotificationProvider = ({ children }) => {
             ? systemUnreadCountForUser
             : (unreadChatCount + unreadEscalations);
 
+    // "Mark all as read": unread chats AND (provider / clinic admin) unread escalations.
     const clearAllNotifications = async () => {
-        if (!userId || unreadMessages.length === 0) return;
+        if (!userId) return;
         const chatIds = [...new Set(unreadMessages.map(msg => msg.chatId))];
-        await Promise.all(chatIds.map(chatId => markAsRead({ userId, chatId })));
+        const escalationIds = (userType === 'provider' || userType === 'clinic admin')
+            ? escalationList
+                .filter(e => e?.escalationId && !(userType === 'provider' ? e.isAcknowledged : e.acknowledgedByClinic))
+                .map(e => e.escalationId)
+            : [];
+        if (!chatIds.length && !escalationIds.length) return;
+        await Promise.all([
+            ...chatIds.map(chatId => markAsRead({ userId, chatId })),
+            ...escalationIds.map(id => markEscalationRead(
+                userType === 'provider' ? { escalation_id: id, provider_id: userId } : { escalation_id: id, clinic_id: clinicId }
+            )),
+        ]);
         refetch();
+        if (escalationIds.length) {
+            refetchEscalations();
+            refetchLatestEscalation();
+        }
     };
 
     const markMessageChatAsRead = async (chatId) => {

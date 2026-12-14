@@ -49,7 +49,10 @@ const Communication = ({ state }) => {
 
   useEffect(() => {
     // Initialize socket connection
-    socketRef.current = io(process.env.REACT_APP_SOCKET_SERVER_URL);
+    socketRef.current = io(process.env.REACT_APP_SOCKET_SERVER_URL || base_url, {
+      // ngrok free plan: skip its browser-warning page on the polling transport.
+      extraHeaders: { "ngrok-skip-browser-warning": "true" },
+    });
 
     socketRef.current.on("connect", () => {
 

@@ -1,5 +1,5 @@
 import React from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { EngagemenetMedicineColumns } from "../../../../Components/DataTable/commonColumn";
 import customStyles from "../../../../Components/DataTable/CustomStyle";
 import Sorticon from "../../../../assets/icons/sort.png";

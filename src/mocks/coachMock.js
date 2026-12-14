@@ -640,7 +640,10 @@ const getHandlers = [
   [/^\/getpateintdetails\/([^/]+)$/, (m, { params }) => patientDetails(m[1], params)],
   [/^\/get\/getalertlisting$/, (m, { params }) => alertLog(params)],
   [/^\/getcategory\/filters$/, (m, { params }) => ({ success: true, data: params.get("category") ? videoList(params.get("category")) : ALL_VIDEOS })],
-  [/^\/api\/getvideodata$/, (m, { params }) => ({ success: true, data: params.get("category") ? videoList(params.get("category")) : ALL_VIDEOS })],
+  [/^\/api\/getvideodata$/, (m, { params }) => {
+    const category = params.get("category") === "Chill" ? "Relax" : params.get("category");
+    return { success: true, data: category ? videoList(category) : ALL_VIDEOS };
+  }],
   [/^\/template\/([^/]+)$/, (m) => templateDetails(m[1])],
   [/^\/get-template$/, (m, { params }) => {
     const page = num(params, "page", 1);

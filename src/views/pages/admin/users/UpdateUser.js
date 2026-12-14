@@ -10,6 +10,7 @@ import Avatar from "react-avatar-edit";
 import { dataURLtoBlob, getFileExtension } from "../../../../utils/PercentageHandler";
 import { base_url } from "../../../../global/global";
 import { useSelector } from "react-redux";
+import { resolveAvatar } from "../../../../utils/avatar";
 
 const UpdateUser = ({ setEditModal, editModal, toggle, togglerConfirm, toggleConfirm, toggler, handleEditModal, state, updateUser, isUpdateUserSuccess, refetch, userData }) => {
   const userType = useSelector((state) => state?.user?.userType);
@@ -67,7 +68,7 @@ const UpdateUser = ({ setEditModal, editModal, toggle, togglerConfirm, toggleCon
         state: userData?.state,
         zipCode: userData?.zip_code,
         provider: userData?.provider,
-        avatar: `${base_url + userData?.profile_img}`,
+        avatar: resolveAvatar(base_url, userData?.profile_img),
         actorId: id,
         actorType: userType
       });

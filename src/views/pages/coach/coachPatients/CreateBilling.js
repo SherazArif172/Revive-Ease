@@ -2,7 +2,7 @@ import { CDropdown, CDropdownItem, CDropdownMenu, CDropdownToggle } from "@coreu
 import { faEllipsis } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import DatePicker from "react-datepicker";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";

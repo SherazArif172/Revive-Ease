@@ -3,6 +3,27 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { FALLBACK_AVATAR } from './utils/avatar';
+
+// Safety net: any broken *profile photo* (CAvatar, chat avatars, backend placeholder
+// public/uploads/default_img.png, or ".../undefined") is swapped for the fallback avatar.
+window.addEventListener(
+  'error',
+  (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || img.dataset.fallback === '1') return;
+    const src = img.getAttribute('src') || '';
+    const looksLikeProfile =
+      img.closest('.avatar') ||
+      /avatar|profile/i.test(`${img.className} ${img.alt}`) ||
+      /default_img\.png$|\/(undefined|null)$|uploads\/profile/i.test(src);
+    if (looksLikeProfile) {
+      img.dataset.fallback = '1';
+      img.src = FALLBACK_AVATAR;
+    }
+  },
+  true
+);
 import reportWebVitals from './reportWebVitals';
 import 'bootstrap/dist/css/bootstrap.css';
 import '@coreui/coreui/dist/css/coreui.min.css';

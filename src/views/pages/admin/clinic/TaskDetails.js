@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import {
   CBreadcrumb,
   CBreadcrumbItem,

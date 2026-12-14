@@ -100,7 +100,8 @@ export const mdNotesSlice = createApi({
         if (limit) params.append('limit', limit);
         if (month) params.append('month', month);
         if (status) params.append('status', status);
-        return `/patients/getpatientsignoffescalations/${patient_id}`;
+        const qs = params.toString();
+        return `/patients/getpatientsignoffescalations/${patient_id}${qs ? `?${qs}` : ""}`;
       },
       providesTags: ["MD"],
     }),
@@ -108,4 +109,4 @@ export const mdNotesSlice = createApi({
 });
 
 // Export hooks for usage in functional components
-export const { useGetAllMdNotesQuery, usePostMdNotesMutation, useDeleteMdNotesMutation, useUpdateMdNotesMutation, useDeleteMonitoringHistoryMutation, useGetPatientSignoffEscalationsQuery } = mdNotesSlice;
+export const { useGetAllMdNotesQuery, usePostMdNotesMutation, useDeleteMdNotesMutation, useUpdateMdNotesMutation, useDeleteMonitoringHistoryMutation, useGetPatientSignoffEscalationsQuery, useLazyGetPatientSignoffEscalationsQuery } = mdNotesSlice;

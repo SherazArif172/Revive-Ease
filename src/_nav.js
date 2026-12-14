@@ -41,11 +41,7 @@ const _nav = [
     name: "Audit Log",
     to: "/audit-log",
   },
-  {
-    component: CNavItem,
-    name: "Billing Reports",
-    to: "/updateBilledStatus",
-  },
+  // Billing Reports is a Clinic Admin screen (see _clinicnav.js), not part of the Admin design.
 ];
 
 export default _nav;

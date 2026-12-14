@@ -20,6 +20,7 @@ import UpdateUser from "./UpdateUser";
 import { useGetAllUserQuery } from "../../../../redux/apis/allCoach_api";
 import { useSelector } from "react-redux";
 import { base_url } from "../../../../global/global";
+import { resolveAvatar, onAvatarError } from "../../../../utils/avatar";
 
 const UserDetail = () => {
   const { state } = useLocation();
@@ -127,7 +128,8 @@ const UserDetail = () => {
           </div>
           <div>
             <img loading="lazy"
-              src={base_url + state?.profile_img}
+              src={resolveAvatar(base_url, state?.profile_img)}
+              onError={onAvatarError}
               width={32}
               height={32}
               className="rounded-circle ms-2"

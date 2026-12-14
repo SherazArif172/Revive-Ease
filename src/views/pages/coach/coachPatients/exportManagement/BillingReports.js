@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../../Components/DataTable/DataTable";
 import customStyles from "../../../../../Components/DataTable/CustomStyle";
 import Sorticon from "../../../../../assets/icons/sort.png";
 import { useDispatch, useSelector } from "react-redux";

@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
-// TEMP (UI only): socket disabled until the chat server is available locally.
-// import { io } from "socket.io-client";
+import { io } from "socket.io-client";
 import { useSelector } from "react-redux";
 import Send from "../../../assets/icons/chat.png";
 import { Card } from "@mui/material";
@@ -8,29 +7,21 @@ import BackArrow from "../../../assets/icons/backArrow.png";
 import { formatDate } from "../../../utils/dateUtils";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base_url } from "../../../global/global";
-import { CSpinner } from "@coreui/react";
-import DefaultAvatar from "../../../assets/icons/User.png";
-// import { useNotifications } from "../../../Components/header/Notifications";
+import { useNotifications } from "../../../Components/header/Notifications";
+import { resolveAvatar, onAvatarError } from "../../../utils/avatar";
+import { BlockSkeleton } from "../../../Components/Skeletons/Skeletons";
 
-// TEMP (UI only): fixed chat id + sample messages so the screen renders without the socket.
-const MOCK_CHAT_ID = "mock-provider-coach-chat";
-const MOCK_COACH_ID = "mock-coach-1";
-const minutesAgo = (m) => new Date(Date.now() - m * 60 * 1000).toISOString();
-const buildMockMessages = (providerId, providerName) => [
-  { _id: "m1", chatId: MOCK_CHAT_ID, sender: MOCK_COACH_ID, senderType: "coach", senderDetails: { first_name: "Olivia" }, text: "Hi Doctor, the patient reported increased pain levels this week. Could you review their latest scores?", timestamp: minutesAgo(180) },
-  { _id: "m2", chatId: MOCK_CHAT_ID, sender: providerId, senderType: "provider", senderDetails: { first_name: providerName || "Provider" }, text: "Thanks for flagging. I'll take a look at the report today.", timestamp: minutesAgo(150) },
-  { _id: "m3", chatId: MOCK_CHAT_ID, sender: MOCK_COACH_ID, senderType: "coach", senderDetails: { first_name: "Olivia" }, text: "Great, I've also adjusted their exercise plan to lower intensity for now.", timestamp: minutesAgo(30) },
-];
+// Chat runs on the backend's socket.io server (same host as the API unless configured separately).
+const SOCKET_URL = process.env.REACT_APP_SOCKET_SERVER_URL || base_url;
+
 
 const Messages = () => {
   const { state } = useLocation();
-  // const { markMessageChatAsRead } = useNotifications();
+  const { markMessageChatAsRead } = useNotifications();
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
-  // eslint-disable-next-line no-unused-vars
-  const [chatRoomIds, setChatRoomIds] = useState({ providerCoachChatId: MOCK_CHAT_ID, patientCoachChatId: null });
-  // eslint-disable-next-line no-unused-vars
-  const [currentChatId, setCurrentChatId] = useState(MOCK_CHAT_ID);
+  const [chatRoomIds, setChatRoomIds] = useState({ providerCoachChatId: null, patientCoachChatId: null });
+  const [currentChatId, setCurrentChatId] = useState(null);
   const [loading, setLoading] = useState(true);
   const loggedInUser = useSelector((state) => state.user?.userData?.first_name);
   const provideImage = useSelector((state) => state.user?.profileData?.profile_img);
@@ -38,21 +29,14 @@ const Messages = () => {
   const userobject_id = useSelector((state) => state.user?.id);
   const userTypeget = useSelector((state) => state.user?.userType);
   const navigate = useNavigate();
-  // eslint-disable-next-line no-unused-vars
   const patientId = state?._id ? state?._id : state?.patientId;
-  // const socketRef = useRef();
-  // const currentChatIdRef = useRef(null);
+  const socketRef = useRef();
+  const currentChatIdRef = useRef(null);
   const {
     senderProfileImage,
   } = state || {};
 
-  // TEMP (UI only): load sample messages instead of waiting for the socket's chatHistory.
-  useEffect(() => {
-    setMessages(buildMockMessages(userobject_id, loggedInUser));
-    setLoading(false);
-  }, [userobject_id, loggedInUser]);
 
-  /* ===================== SOCKET (disabled, UI only) =====================
   useEffect(() => {
     if (currentChatId) {
       markMessageChatAsRead(currentChatId);
@@ -61,7 +45,10 @@ const Messages = () => {
 
   useEffect(() => {
     // Initialize socket connection
-    socketRef.current = io(process.env.REACT_APP_SOCKET_SERVER_URL);
+    socketRef.current = io(SOCKET_URL, {
+      // ngrok free plan: skip its browser-warning page on the polling transport.
+      extraHeaders: { "ngrok-skip-browser-warning": "true" },
+    });
 
     socketRef.current.on("connect", () => {
 
@@ -216,25 +203,6 @@ const Messages = () => {
     }
   }, [newMessage, currentChatId, loggedInUser, userobject_id, userTypeget]);
 
-  ===================== END SOCKET ===================== */
-
-  // TEMP (UI only): append the message locally instead of emitting "sendMessage" over the socket.
-  const handleSendMessage = useCallback(() => {
-    const messageToSend = newMessage.trim();
-    if (messageToSend && currentChatId) {
-      const message = {
-        _id: `local-${Date.now()}`,
-        chatId: currentChatId,
-        sender: userobject_id,
-        senderType: userTypeget,
-        senderDetails: { first_name: loggedInUser || "Unknown" },
-        text: messageToSend,
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prevMessages) => [...prevMessages, message]);
-      setNewMessage("");
-    }
-  }, [newMessage, currentChatId, loggedInUser, userobject_id, userTypeget]);
 
   const providerCoachMessages = messages.filter((msg) => msg.chatId === chatRoomIds.providerCoachChatId);
 
@@ -273,9 +241,10 @@ const Messages = () => {
           {/* Chat Messages (Scrollable Area) */}
 
 
-          {loading ? <div className="chat-loader flex-items-center">
-            <CSpinner color="success" />
-
+          {loading ? <div style={{ flex: 1 }}>
+            <BlockSkeleton lines={2} />
+            <BlockSkeleton lines={3} />
+            <BlockSkeleton lines={2} />
           </div> : providerCoachMessages.length === 0 ? (<div className="chat-loader flex-items-center ">
             No messages yet. Start the conversation!
           </div>) :
@@ -291,8 +260,9 @@ const Messages = () => {
                     {msg.sender !== userobject_id ? (
                       <>
                         <img loading="lazy"
-                          src={senderProfileImage || (coachImage ? base_url + coachImage : DefaultAvatar)}
-                          alt="Patient Avatar"
+                          src={senderProfileImage || resolveAvatar(base_url, coachImage)}
+                          onError={onAvatarError}
+                          alt="Coach Avatar"
                           className="rounded-circle me-2"
                           style={{ width: "35px", height: "35px" }}
                         />
@@ -303,8 +273,9 @@ const Messages = () => {
                       <>
                         {formatDate(msg.timestamp, "MM/dd/yyyy hh:mm a")}  <span className="dotClass mx-1"></span> <b className="text-black">{msg.senderDetails?.first_name || "Unknown"}</b>
                         <img loading="lazy"
-                          src={provideImage ? base_url + provideImage : DefaultAvatar}
-                          alt="Coach Avatar"
+                          src={resolveAvatar(base_url, provideImage)}
+                          onError={onAvatarError}
+                          alt="Provider Avatar"
                           className="rounded-circle ms-2"
                           style={{ width: "35px", height: "35px" }}
                         />

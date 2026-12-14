@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import Filter from "../../../../assets/icons/filter.png";
 import Sorticon from "../../../../assets/icons/sort.png";
 import { useNavigate } from "react-router-dom";

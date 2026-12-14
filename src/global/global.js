@@ -1,7 +1,8 @@
 import Swal from "sweetalert2";
 import "sweetalert2/src/sweetalert2.scss";
 
-export const base_url = process.env.REACT_APP_API_BASE_URL;
+// Backend URL. REACT_APP_API_BASE_URL (.env or Vercel env vars) overrides this; keep the trailing slash.
+export const base_url = process.env.REACT_APP_API_BASE_URL || "https://migrane-paincare-qz3l.onrender.com/";
 
 export const getAuthHeader = (token) => {
   return {

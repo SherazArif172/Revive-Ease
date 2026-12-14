@@ -6,6 +6,7 @@ import {
 } from "../../../../redux/apis/billing_api";
 import { useEffect, useState, useRef } from "react";
 import { setPausePlay } from "../../../../redux/reducers/coachReducer";
+import { TextSkeleton } from "../../../../Components/Skeletons/Skeletons";
 // Guard against double auto-starts (e.g., React StrictMode remounts)
 // Use a timestamp map so quick remounts do not trigger a second start
 const startedSessions = new Map(); // key => lastStartMs
@@ -205,7 +206,7 @@ const Timer = ({ sessionId, patientId, coachId, setInCoachPatient }) => {
         </button>
       </div>
 
-      {isLoading && <p>Loading...</p>}
+      {isLoading && <TextSkeleton width={90} />}
       {error && <p>Error: {error}</p>}
     </div>
   );

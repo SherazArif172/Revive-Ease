@@ -18,6 +18,7 @@ import {
 } from "../../../../redux/apis/billing_api";
 import { formatDate } from "../../../../utils/dateUtils";
 import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
+import { TableSkeleton } from "../../../../Components/Skeletons/Skeletons";
 
 const RtmDashboard = () => {
 
@@ -240,7 +241,7 @@ const RtmDashboard = () => {
         <div className="row text-left my-2 g-2 g-md-3">
           {loading ? (
             <div className="col-12">
-              <p className="noDataFound text-center py-4">Loading...</p>
+              <TableSkeleton columns={5} rows={4} />
             </div>
           ) : isError ? (
             <div className="col-12">

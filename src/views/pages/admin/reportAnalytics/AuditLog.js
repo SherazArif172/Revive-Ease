@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { auditLogColumns, CustomSortIcon } from "../../../../Components/DataTable/commonColumn";
 import customStyles from "../../../../Components/DataTable/CustomStyle";
 import { useSelector } from "react-redux";

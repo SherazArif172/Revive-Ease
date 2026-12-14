@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { CSpinner } from '@coreui/react';
+import { PageSkeleton } from './Skeletons/Skeletons';
 import useSelectedRole from '../SelectedRole';
 
 const AppContent = () => {
@@ -9,7 +9,7 @@ const AppContent = () => {
 
   return (
     <>
-      <Suspense fallback={<CSpinner color="primary" />}>
+      <Suspense fallback={<PageSkeleton />}>
         <Routes>
           
           {selectedRoutes.map((route, idx) => {

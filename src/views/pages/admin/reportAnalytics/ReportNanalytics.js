@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { useSelector } from "react-redux";
 import Filter from "../../../../assets/icons/filter.png";
 import Sorticon from "../../../../assets/icons/sort.png";
@@ -11,6 +11,7 @@ import { useGetCptSummaryQuery, useGetReportAnalyticsQuery } from "../../../../r
 // import FilterComponent from "../../../../utils/FilterComponent";
 import PaginationComponent from "../../../../utils/Pagination";
 import { useGetAllCoachQuery } from "../../../../redux/apis/allCoach_api";
+import { TableSkeleton } from "../../../../Components/Skeletons/Skeletons";
 
 const ReportNanalytics = () => {
   // const [filterText, setFilterText] = useState("");
@@ -399,7 +400,7 @@ const ReportNanalytics = () => {
             <strong>Patient Engagement</strong>
           </div>
           {(cptLoading || isFilterLoading) ? (
-            <div className="text-center fs-18 py-4">Loading...</div>
+            <TableSkeleton columns={5} rows={4} />
           ) : patientEngagementData?.length > 0 ? (
             <div className="row">
               {patientEngagementData.map((item, index) => (
@@ -433,7 +434,7 @@ const ReportNanalytics = () => {
 
           </div>
           {(cptLoading || isFilterLoading) ? (
-            <div className="text-center fs-18 py-4">Loading...</div>
+            <TableSkeleton columns={5} rows={4} />
           ) : mostWatchedVideos?.length > 0 ? (
             <div className="row">
               {mostWatchedVideos.map((item) => (
@@ -476,7 +477,7 @@ const ReportNanalytics = () => {
         </div>
         <div className="default-container ps-3 mt-3 bg-white">
           {(cptLoading || isFilterLoading) ? (
-            <div className="text-center fs-18 py-4">Loading...</div>
+            <TableSkeleton columns={5} rows={4} />
           ) : callStatistics && callStatistics?.totalCalls > 0 ? (
             <div className="row">
               <div className="col-md-4">

@@ -1,5 +1,5 @@
 import React from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../Components/DataTable/DataTable";
 import Sorticon from "../../../assets/icons/sort.png";
 import PaginationComponent from "../../../utils/Pagination";
 

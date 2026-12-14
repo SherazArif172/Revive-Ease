@@ -5,6 +5,9 @@ import { MOCK_ENABLED, mockBaseQuery } from "../mocks";
 const realBaseQuery = fetchBaseQuery({
   baseUrl: base_url,
   prepareHeaders: (headers) => {
+    // ngrok free plan: skip its HTML "browser warning" page (ERR_NGROK_6024) so the API returns JSON.
+    // Ignored by other servers (e.g. Render).
+    headers.set("ngrok-skip-browser-warning", "true");
     const token = localStorage.getItem("token");
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);

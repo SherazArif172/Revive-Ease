@@ -8,7 +8,7 @@ import {
   COffcanvasTitle,
 } from "@coreui/react";
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import Dateicon from "../../../../assets/icons/calendar-new.png";
 import Sorticon from "../../../../assets/icons/sort.png";
 import DatePicker from "react-datepicker";

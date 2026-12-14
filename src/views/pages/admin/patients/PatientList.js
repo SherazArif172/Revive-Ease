@@ -300,19 +300,20 @@ const PatientList = () => {
     setClininIdData(rowId?.clinic_id);
   };
   const handleAssignConfirm = () => {
+    // Backend format: actorId / actorType at the top level, ids inside assignCoachProvider.
     let payloadAdmin = {
+      actorId: id,
+      actorType: userType,
       assignCoachProvider: {
         provider_id: formData?.provider_id ? formData?.provider_id : selectedRow?.provider?._id,
         coach_id: formData?.coach_id ? formData?.coach_id : selectedRow?.coach?._id,
-        actorId: id,
-        actorType: userType
       }
     };
     let payloadClinicAdmin = {
+      actorId: id,
+      actorType: userType,
       assignCoachProvider: {
         provider_id: formData?.provider_id ? formData?.provider_id : selectedRow?.provider?._id,
-        actorId: id,
-        actorType: userType
       }
     };
     assignCoachProviderToPatient({ payload: (userType === "admin" || userType === "sub admin") ? payloadAdmin : payloadClinicAdmin, patientId: selectedRowId });

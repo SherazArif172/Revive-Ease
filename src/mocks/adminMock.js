@@ -834,8 +834,9 @@ const handler = (req) => {
   if ((m = path.match(/^\/template\/([^/]+)$/))) {
     return { success: true, status: true, data: templates.find((t) => t._id === m[1]) || templates[0] };
   }
-  if (path === "/getcategory/filters") {
-    const category = q.get("category");
+  if (path === "/getcategory/filters" || path === "/api/getvideodata") {
+    // The Patient Useful Resources form asks for "Chill"; the sample library files those under "Relax".
+    const category = q.get("category") === "Chill" ? "Relax" : q.get("category");
     const data = category ? videosFor(category) : [...videosFor("Activity"), ...videosFor("Relax"), ...videosFor("Learn")];
     return { success: true, status: true, data };
   }

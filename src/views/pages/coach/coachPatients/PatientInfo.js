@@ -4,7 +4,7 @@ import TabPanel from "@mui/lab/TabPanel";
 import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import React, { useEffect, useRef, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import DatePicker from "react-datepicker";
 import { useDispatch, useSelector } from "react-redux";
 import customStyles from "../../../../Components/DataTable/CustomStyle";
@@ -29,6 +29,7 @@ import { base_url } from "../../../../global/global";
 import { setBillingTab } from "../../../../redux/reducers/billingReducer";
 import CoachNote from "./CoachNote";
 import InitialDetails from "./InitialDetails";
+import { resolveAvatar } from "../../../../utils/avatar";
 
 const PatientInfo = ({
   showViewOnly,
@@ -274,7 +275,7 @@ const PatientInfo = ({
         date_of_birth: patientData?.date_of_birth,
         insurance: patientData?.insurance,
         occupation: patientData?.occupation,
-        avatarURL: `${base_url + patientData?.profile_img}`,
+        avatarURL: resolveAvatar(base_url, patientData?.profile_img),
       });
     }
   }, [patientData, editModal]);

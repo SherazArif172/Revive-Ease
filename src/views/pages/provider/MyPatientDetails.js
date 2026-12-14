@@ -40,12 +40,15 @@ import CrossBtn from "../../../assets/icons/x-circle.png";
 import RightArrow from "../../../assets/icons/chevron-right-orange.png";
 import { base_url } from "../../../global/global";
 import {
+  useAssignCoachProviderToPatientMutation,
   useGetPatientByIdQuery,
+  useGetMigraineMonitoringQuery,
+  useGetMigraineDaysByPeriodQuery,
   useGetWatchListedPatientsQuery,
 } from "../../../redux/apis/allPatient_api";
 import { useUpdateClinicUserMutation } from "../../../redux/apis/clinic_api";
 import { usePostMdNotesMutation } from "../../../redux/apis/md_notes_api";
-import { calculatePercentageChange, getDaysInMonthPatientReport, getCurrentWeekPatientReport, getTillDatePatientReport, extractGraphData, extractWeeklyGraphData } from "../../../utils/PercentageHandler";
+import { toScoreList, calculatePercentageChange, getDaysInMonthPatientReport, getCurrentWeekPatientReport, getTillDatePatientReport, extractGraphData, extractWeeklyGraphData } from "../../../utils/PercentageHandler";
 import EngagementMedicineReport from "../coach/coachPatients/EngagemenetMedicineReport";
 import PatientEngagement from "../coach/coachPatients/PatientEngagement";
 import EngagementPatientReport from "../coach/coachPatients/EngagementPatientReport";
@@ -56,9 +59,11 @@ import WatchlistCanva from "./WatchlistCanva";
 import AddMdNotesCanva from "./AddMdNotesCanva";
 import AddIcon from "../../../assets/icons/plus.png";
 import MonitoringHistory from "./MonitoringHistory";
+import { resolveAvatar, onAvatarError } from "../../../utils/avatar";
+import { BlockSkeleton, GaugeCardSkeleton, TextSkeleton } from "../../../Components/Skeletons/Skeletons";
 
 // Monitoring cards per product. The first key is the large card and is not customisable.
-const PAIN_APP_KEYS = ["Pain Score", "Pain", "Sleep", "Mood", "Work Life", "Activity"];
+const PAIN_APP_KEYS = ["Pain Score", "Pain", "Sleep", "Mood", "Work/Activity", "Medication"];
 const MIGRAINE_APP_KEYS = ["Migraine Score", "Migraine Days", "Pain", "Sleep", "Mood", "Work Life"];
 
 const MyPatientDetails = () => {
@@ -97,8 +102,8 @@ const MyPatientDetails = () => {
     "Pain",
     "Sleep",
     "Mood",
-    "Work Life",
-    "Activity",
+    "Work/Activity",
+    "Medication",
   ]);
   const [disabledItems, setDisabledItems] = useState([]);
   const [page, setPage] = useState(1);
@@ -124,6 +129,9 @@ const MyPatientDetails = () => {
   const maxDate = new Date();
 
   const hasCoachAssigned = !!messageData?.coach;
+  // True only once the data in the store belongs to the patient being opened
+  // (avoids showing the previous patient's data or a wrong product layout).
+  const patientReady = !!messageData && String(messageData?._id || messageData?.id) === String(patientId);
   // eslint-disable-next-line no-unused-vars
   const { data: patientDatas,
     refetch,
@@ -154,6 +162,7 @@ const MyPatientDetails = () => {
       isSuccess: addMDNotesSuccess,
     },
   ] = usePostMdNotesMutation();
+  const [assignProviderToPatient] = useAssignCoachProviderToPatientMutation();
   const [updateUserRole, { isSuccess: updateUserRoleSuccess }] =
     useUpdateClinicUserMutation();
 
@@ -161,7 +170,7 @@ const MyPatientDetails = () => {
   const { data: watchlistedPatiens, refetch: refechWatchlistedpatient } =
     useGetWatchListedPatientsQuery({ id: providerId }, { skip: !providerId });
 
-  const scores = messageData?.total_pain_score || [];
+  const scores = toScoreList(messageData?.total_pain_score);
 
   const totalPainScore = Number(scores?.[0]?.value ?? 0);
 
@@ -209,6 +218,15 @@ const MyPatientDetails = () => {
     activityScorePrev
   );
 
+  // migraine_score / migraine_days / medication_score may be a plain number or a history list.
+  const migraineScoreList = toScoreList(messageData?.migraine_score);
+  const migraineDaysList = toScoreList(messageData?.migraine_days);
+  const medicationList = toScoreList(messageData?.medication_score);
+  // Medication card (Pain App). Backend doesn't send medication_score yet -> shows 0.
+  const medicationScore = medicationList[0]?.value ?? 0;
+  const medicationScorePrev = medicationList[1]?.value ?? 0;
+  const percentageChangeMedication = calculatePercentageChange(medicationScore, medicationScorePrev);
+
   const painScore = messageData?.pain_score?.[0]?.value ?? 0;
   const painScorePrev = messageData?.pain_score?.[1]?.value ?? 0;
   const percentageChangePainScore = calculatePercentageChange(
@@ -217,20 +235,59 @@ const MyPatientDetails = () => {
   );
 
   // Migraine App patients get a different set of monitoring cards and "Migraine Trends".
-  const isMigraine =
-    /migraine/i.test(messageData?.product || "") ||
-    (!messageData?.product && /migraine/i.test(messageData?.diagnosis || ""));
-  const productName = messageData?.product || (isMigraine ? "Migraine App" : "Pain App");
+  // Layout follows the backend's `product` only (no guessing from diagnosis).
+  const isMigraine = /migraine/i.test(messageData?.product || "");
+  // Backend sends "migraine" / "pain"; show the Figma labels. Nothing sent -> "--".
+  const productName = /migraine/i.test(messageData?.product || "")
+    ? "Migraine App"
+    : /pain/i.test(messageData?.product || "")
+      ? "Pain App"
+      : messageData?.product || "--";
+  // Migraine monitoring endpoint: { monitoring: { key: { value, previous_value, change_percent, source } } }.
+  const { data: migraineMonitoringRes } = useGetMigraineMonitoringQuery(patientId, {
+    skip: !patientId || !isMigraine,
+  });
+  const migraineMonitoring = migraineMonitoringRes?.monitoring || migraineMonitoringRes?.data?.monitoring || null;
+  // "Migraine days" card period: this_month (default, from the call above), last_month or last_3_months.
+  const [migraineDaysPeriod, setMigraineDaysPeriod] = useState("this_month");
+  const { data: migraineDaysPeriodRes, isFetching: migraineDaysPeriodLoading } = useGetMigraineDaysByPeriodQuery(
+    { patientId, period: migraineDaysPeriod },
+    { skip: !patientId || !isMigraine || migraineDaysPeriod === "this_month" }
+  );
+  // Only trust the response if the backend echoes the period back; otherwise show "--"
+  // rather than this month's number under a "last month" label.
+  const migraineDaysForPeriod = (() => {
+    const m = (migraineDaysPeriodRes?.monitoring || migraineDaysPeriodRes?.data?.monitoring)?.migraine_days;
+    if (!m || m.period !== migraineDaysPeriod) return { value: null, increaseBy: null };
+    const value = m.value === null || m.value === undefined || m.value === "" ? null : Number(m.value);
+    const change = m.change_percent === null || m.change_percent === undefined ? null : Number(m.change_percent);
+    return { value: Number.isNaN(value) ? null : value, increaseBy: Number.isNaN(change) ? null : change };
+  })();
+  // Returns { value, increaseBy } from the monitoring endpoint for the first key it has, else null.
+  const fromMonitoring = (...keys) => {
+    const k = keys.find((key) => {
+      const v = migraineMonitoring?.[key];
+      return (v && typeof v === "object") || typeof v === "number";
+    });
+    if (!k) return null;
+    const m = migraineMonitoring[k];
+    // Some keys (e.g. migraine_days without ?period) come back as a plain number:
+    // use it as the value and keep the change % from patient details.
+    if (typeof m === "number") return { value: m };
+    const value = m.value === null || m.value === undefined || m.value === "" ? null : Number(m.value);
+    const change = m.change_percent === null || m.change_percent === undefined ? null : Number(m.change_percent);
+    return { value: Number.isNaN(value) ? null : value, increaseBy: Number.isNaN(change) ? null : change };
+  };
   const cardKeys = isMigraine ? MIGRAINE_APP_KEYS : PAIN_APP_KEYS;
   const mainCardKey = cardKeys[0];
   const trendsTitle = isMigraine ? "Migraine Trends" : "Pain Trends";
 
-  const migraineScore = messageData?.migraine_score?.[0]?.value ?? 0;
-  const migraineScorePrev = messageData?.migraine_score?.[1]?.value ?? 0;
+  const migraineScore = migraineScoreList[0]?.value ?? 0;
+  const migraineScorePrev = migraineScoreList[1]?.value ?? 0;
   const percentageChangeMigraineScore = calculatePercentageChange(migraineScore, migraineScorePrev);
 
-  const migraineDays = messageData?.migraine_days?.[0]?.value ?? 0;
-  const migraineDaysPrev = messageData?.migraine_days?.[1]?.value ?? 0;
+  const migraineDays = migraineDaysList[0]?.value ?? 0;
+  const migraineDaysPrev = migraineDaysList[1]?.value ?? 0;
   const percentageChangeMigraineDays = calculatePercentageChange(migraineDays, migraineDaysPrev);
 
   //   // 🔹 Total Pain Score
@@ -381,9 +438,30 @@ const MyPatientDetails = () => {
 
   useEffect(() => {
     if (messageData) {
-      const saved = messageData?.customize_keys || cardKeys;
+      // Older saved layouts used "Work Life" / "Activity"; on the Pain App these are
+      // now one "Work/Activity" card (Figma).
+      const rawSaved = messageData?.customize_keys || cardKeys;
+      const isLegacyPainLayout = rawSaved.some((k) => k === "Work Life" || k === "Activity");
+      const saved = isMigraine
+        ? rawSaved
+        : [
+            ...new Set([
+              ...rawSaved.map((k) => (k === "Work Life" || k === "Activity" ? "Work/Activity" : k)),
+              // Old layouts predate the Medication card, so show it by default.
+              ...(isLegacyPainLayout ? ["Medication"] : []),
+            ]),
+          ];
       // Keys that belong to this product only; if nothing saved matches, show every card.
-      const active = saved.filter((item) => cardKeys.includes(item));
+      // If the saved layout belongs to the other product (e.g. a Pain App layout on a
+      // Migraine App patient), ignore it and show this product's Figma layout.
+      // A saved layout belongs to the Migraine App only if it has a migraine card;
+      // to the Pain App only if it has no migraine card.
+      const MIGRAINE_ONLY_KEYS = ["Migraine Score", "Migraine Days"];
+      const savedHasMigraineCards = saved.some((k) => MIGRAINE_ONLY_KEYS.includes(k));
+      const savedForThisProduct = isMigraine ? savedHasMigraineCards : !savedHasMigraineCards;
+      const active = savedForThisProduct ? saved.filter((item) => cardKeys.includes(item)) : [];
+      // The main (large) card is not customisable, so it is always shown.
+      if (active.length && !active.includes(mainCardKey)) active.unshift(mainCardKey);
       const finalActive = active.length ? active : cardKeys;
       setActiveItems(finalActive);
       setDisabledItems(cardKeys.filter((item) => !finalActive.includes(item)));
@@ -443,7 +521,7 @@ const MyPatientDetails = () => {
     }
   };
 
-  const handleSubmit = (e, type) => {
+  const handleSubmit = async (e, type) => {
     e.preventDefault();
 
     if (comments.length > MAX_COMMENT_LENGTH) {
@@ -451,19 +529,48 @@ const MyPatientDetails = () => {
       return;
     }
 
+    // POST /createmdnotes
+    // { task_name: "Migraine Follow-up", description, user_id, actorId, actorType, shareWithCoach: false }
     const taskNameMap = {
-      "Continue-Tracking": continueTracking ? "Continue tracking" : "",
+      "Continue-Tracking": continueTracking ? "Migraine Follow-up" : "",
     };
 
     if (taskNameMap[type]) {
       const payload = {
-        user_id: patientId,
         task_name: taskNameMap[type],
-        description: comments,
+        description: comments.trim(),
+        user_id: patientId,
         actorId: providerId,
         actorType: actorType,
-        shareWithCoach: true,
+        shareWithCoach: false,
       };
+
+      // The backend rejects notes with "No provider assigned to this patient".
+      // Clinic patients may have no provider yet, so assign this provider first:
+      // PUT /updateroleuser/<patient_id> { actorId, actorType, assignCoachProvider: { provider_id } }
+      const assignedProviderId = messageData?.provider?._id || messageData?.provider;
+      const currentCoachId = messageData?.coach?._id || messageData?.coach;
+      if (!assignedProviderId) {
+        try {
+          setBtnDisable(true);
+          await assignProviderToPatient({
+            patientId,
+            payload: {
+              actorId: providerId,
+              actorType: actorType,
+              // Keep the patient's currently assigned coach, if any.
+              assignCoachProvider: {
+                provider_id: providerId,
+                ...(currentCoachId ? { coach_id: currentCoachId } : {}),
+              },
+            },
+          }).unwrap();
+        } catch (err) {
+          setBtnDisable(false);
+          toast.error(err?.data?.message || "Could not assign you as this patient's provider.");
+          return;
+        }
+      }
 
       addMDNotes(payload);
     }
@@ -482,6 +589,12 @@ const MyPatientDetails = () => {
     };
     updateUserRole({ userId: patientId, updateData: payload });
   };
+
+  // Pain Progress bar input on a 0–10 scale. total_pain_score may be 0–100.
+  const toTen = (v) => (Number(v) > 10 ? Number(v) / 10 : Number(v) || 0);
+  const progressScore = Math.round(
+    toTen(isMigraine ? (fromMonitoring("migraine_score")?.value ?? migraineScore) || painScore : totalPainScore || painScore)
+  );
 
   const getScore = (score) => {
     if (score >= 1 && score <= 2) return "Dummy@gmail.com"; //strong
@@ -539,6 +652,21 @@ const MyPatientDetails = () => {
       ),
     ];
     return uniqueNames;
+  };
+
+  // MIDAS grade (Figma: 0–5 I, 6–10 II, 11–20 III, 21+ IV); the backend's grade wins if it sends one.
+  const midasGrade = (item) => {
+    const g = item?.grade ?? item?.midas_grade;
+    if (g !== undefined && g !== null && g !== "") return String(g).replace(/^grade\s*/i, "");
+    const v = Number(item?.value);
+    if (item?.value === null || item?.value === undefined || item?.value === "" || Number.isNaN(v)) return null;
+    return v <= 5 ? "I" : v <= 10 ? "II" : v <= 20 ? "III" : "IV";
+  };
+  const isMidas = (name) => /^midas/i.test(name || "");
+  // Report > Outcomes: the Migraine App shows only the MIDAS Score card (Figma).
+  const getReportQuestionnaireNames = () => {
+    const names = getUniqueQuestionnaireNames();
+    return isMigraine ? names.filter(isMidas) : names;
   };
 
   const getQuestionnaireDataByName = (questionnaireName) => {
@@ -606,12 +734,12 @@ const MyPatientDetails = () => {
   const monthData = getDaysInMonthPatientReport(
     currentMonthDatePatient.getFullYear(),
     currentMonthDatePatient.getMonth(),
-    messageData?.total_pain_score,
+    toScoreList(messageData?.total_pain_score).filter((e) => e?.date),
     currentMonthDatePatient
   );
   const weeklyData = getCurrentWeekPatientReport(
     currentMonthDatePatient.getFullYear(),
-    messageData?.total_pain_score,
+    toScoreList(messageData?.total_pain_score).filter((e) => e?.date),
     currentWeekStartPatientReport
   );
   const tillDateData = getTillDatePatientReport(
@@ -670,27 +798,40 @@ const MyPatientDetails = () => {
                   textColor="white"
                   className="ms-2"
                   height={30}
-                  src={`${base_url + messageData?.profile_img}`}
+                  src={resolveAvatar(base_url, messageData?.profile_img)}
+                  onError={onAvatarError}
                 ></CAvatar>
               </div>
             </div>
-            <div className="profile-name">{` ${messageData?.last_name || ""} ${messageData?.middle_name.charAt(0).toUpperCase() || ""
-              } ${messageData?.first_name || ""}`}</div>{" "}
-            <span id="divider" className="mx-2" style={{ height: "20px" }}>
-              |
-            </span>
-            <div>
-              <img loading="lazy" src={MessageIcon} height={18} width={20} />{" "}
-              <span>{messageData?.email}</span>
-            </div>
-            <div className="px-2">
-              | <strong className="font-theme-color">Diagnosis</strong> :{" "}
-              {messageData?.diagnosis}
-            </div>
-            <div className="px-2">
-              | <strong className="font-theme-color">Product</strong> :{" "}
-              {productName}
-            </div>
+            {!patientReady ? (
+              <div className="d-flex align-items-center gap-3 ms-2">
+                <TextSkeleton width={120} />
+                <TextSkeleton width={180} />
+                <TextSkeleton width={140} />
+                <TextSkeleton width={140} />
+              </div>
+            ) : (
+              <>
+                <div className="profile-name">
+                  {[messageData?.first_name, messageData?.last_name].filter(Boolean).join(" ") || "--"}
+                </div>{" "}
+                <span id="divider" className="mx-2" style={{ height: "20px" }}>
+                  |
+                </span>
+                <div>
+                  <img loading="lazy" src={MessageIcon} height={18} width={20} />{" "}
+                  <span>{messageData?.email || "--"}</span>
+                </div>
+                <div className="px-2">
+                  | <strong className="font-theme-color">Diagnosis:</strong>{" "}
+                  {messageData?.diagnosis || "--"}
+                </div>
+                <div className="px-2">
+                  | <strong className="font-theme-color">Product:</strong>{" "}
+                  {productName}
+                </div>
+              </>
+            )}
           </div>
         </div>
         <div className="default-container ps-4 mt-4 bg-white">
@@ -701,12 +842,17 @@ const MyPatientDetails = () => {
             <div className="col-md-12 d-flex justify-content-between p-2">
               <div className="col-md-4">
                 <div className="d-flex">
-                  <p className="fw-bold mx-2 fs-14">Pain Progress:</p>
+                  <p className="fw-bold mx-2 fs-14 text-nowrap">Pain Progress:</p>
                   <PasswordStrengthBar
-                    password={getScore(isMigraine ? migraineScore : totalPainScore)}
+                    password={getScore(progressScore)}
                     scoreWords={["worse", "worse", "okay", "good", "strong"]}
                     className="custom-password-strength-bar"
                     scoreWordClassName="scoreWord pe-2"
+                    // Word takes the colour of its bar (worse = red, as in Figma)
+                    scoreWordStyle={{
+                      color:
+                        progressScore >= 9 ? "#ef4836" : progressScore >= 6 ? "#f6b44b" : progressScore >= 3 ? "#2b90ef" : "#25c281",
+                    }}
                     shortScoreWord=""
                   />
                 </div>
@@ -811,239 +957,178 @@ const MyPatientDetails = () => {
               </div>
             </div>
           </div>
-          {isMigraine ? (
-            <div className="d-flex flex-wrap justify-content-between gap-3">
-              {activeItems.includes("Migraine Score") && (
-                <div className="col-12 col-md-3 border-1 p-2 box-1_Chart mb-3">
-                  <Charts
-                    title="Migraine Score"
-                    value={migraineScore}
-                    increaseBy={percentageChangeMigraineScore}
-                    large
-                  />
+          {(() => {
+            // Monitoring cards (Figma): large main card on the left; on the right,
+            // 2 cards on the top row and up to 3 on the bottom row.
+            const cardDefs = {
+              "Pain Score": { title: "Pain Function Score", value: messageData?.total_pain_score?.length ? totalPainScore : null, increaseBy: percentageChangeTotalPainScore !== null ? Number(percentageChangeTotalPainScore) : null },
+              "Migraine Score": { title: "Migraine Score", value: migraineScoreList.length ? migraineScore : null, increaseBy: percentageChangeMigraineScore },
+              "Migraine Days": { title: "Migraine days this month", value: migraineDaysList.length ? migraineDays : null, increaseBy: percentageChangeMigraineDays },
+              Pain: { title: "Pain", value: messageData?.pain_score?.length ? painScore : null, increaseBy: percentageChangePainScore },
+              Sleep: { title: "Sleep", value: messageData?.sleep_score?.length ? sleepScore : null, increaseBy: percentageChangeSleep },
+              Mood: { title: "Mood", value: messageData?.mood_score?.length ? moodScore : null, increaseBy: percentageChangeMood },
+              "Work Life": { title: "Work/Life", value: messageData?.worklife_score?.length ? worklifeScore : null, increaseBy: percentageChangeWorklife },
+              "Work/Activity": {
+                title: "Work/Activity",
+                value: messageData?.worklife_score?.length ? worklifeScore : messageData?.activity_score?.length ? activityScore : null,
+                increaseBy: messageData?.worklife_score?.length ? percentageChangeWorklife : percentageActivityScorePrev,
+              },
+              Medication: { title: "Medication", value: medicationList.length ? medicationScore : null, increaseBy: percentageChangeMedication },
+            };
+            // Migraine App: values from the migraine monitoring endpoint win over the patient-details ones.
+            if (isMigraine && migraineMonitoring) {
+              const overrides = {
+                "Migraine Score": fromMonitoring("migraine_score"),
+                "Migraine Days": fromMonitoring("migraine_days"),
+                Pain: fromMonitoring("pain_score", "pain"),
+                Sleep: fromMonitoring("sleep_score", "sleep"),
+                Mood: fromMonitoring("mood_score", "mood"),
+                "Work Life": fromMonitoring("worklife_score", "work_life", "worklife"),
+              };
+              Object.entries(overrides).forEach(([k, o]) => {
+                if (o && cardDefs[k]) cardDefs[k] = { ...cardDefs[k], ...o };
+              });
+            }
+            // Migraine days: gauge out of the days in the period (not 0–10), with
+            // "This month" / "Last month" / "Past 3 months" toggles.
+            if (cardDefs["Migraine Days"]) {
+              const now = new Date();
+              const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+              const periods = {
+                this_month: { label: "This month", info: "Number of days with a migraine this month.", max: daysIn(now.getFullYear(), now.getMonth()) },
+                last_month: { label: "Last month", info: "Number of days with a migraine last month.", max: daysIn(now.getFullYear(), now.getMonth() - 1) },
+                last_3_months: { label: "3 months", info: "Number of days with a migraine in the past 3 months (90 days).", max: 90 },
+              };
+              const p = periods[migraineDaysPeriod];
+              const periodValues =
+                migraineDaysPeriod === "this_month"
+                  ? {}
+                  : migraineDaysPeriodLoading
+                    ? { value: null, increaseBy: null }
+                    : migraineDaysForPeriod;
+              // Segmented control: the period lives here, so the title stays short and never truncates.
+              const toggle = (key) => {
+                const active = migraineDaysPeriod === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`mon-period-btn${active ? " active" : ""}`}
+                    aria-pressed={active}
+                    title={key === "last_3_months" ? "Past 3 months" : periods[key].label}
+                    onClick={() => setMigraineDaysPeriod(key)}
+                  >
+                    {periods[key].label}
+                  </button>
+                );
+              };
+              cardDefs["Migraine Days"] = {
+                ...cardDefs["Migraine Days"],
+                ...periodValues,
+                title: "Migraine days",
+                info: p.info,
+                max: p.max,
+                extra: (
+                  <div className="mon-period mx-3" role="group" aria-label="Migraine days period">
+                    {["this_month", "last_month", "last_3_months"].map(toggle)}
+                  </div>
+                ),
+              };
+            }
+            const main = activeItems.includes(mainCardKey) ? cardDefs[mainCardKey] : null;
+            const others = activeItems.filter((k) => k !== mainCardKey && cardDefs[k]).map((k) => ({ key: k, ...cardDefs[k] }));
+            // Layout follows how many cards are shown: up to 3 small cards share one
+            // full-height row; 4–5 split into 2 on top and the rest below (Figma).
+            const singleRow = others.length <= 3;
+            const topRow = singleRow ? others : others.slice(0, 2);
+            const bottomRow = singleRow ? [] : others.slice(2);
+            const card = (c) => (
+              <div key={c.key} className="box-2_Chart mon-card">
+                <Charts title={c.title} value={c.value} increaseBy={c.increaseBy} max={c.max} info={c.info} extra={c.extra} />
+              </div>
+            );
+            if (!patientReady) {
+              return (
+                <div className="mon-grid">
+                  <div className="box-1_Chart mon-main"><GaugeCardSkeleton large /></div>
+                  <div className="mon-side">
+                    <div className="mon-row" style={{ "--cols": 2 }}>{[0, 1].map((i) => <div key={i} className="box-2_Chart mon-card"><GaugeCardSkeleton /></div>)}</div>
+                    <div className="mon-row" style={{ "--cols": 3 }}>{[0, 1, 2].map((i) => <div key={i} className="box-2_Chart mon-card"><GaugeCardSkeleton /></div>)}</div>
+                  </div>
                 </div>
-              )}
-              <div className="container col-12 col-md">
-                <div className="row">
-                  {activeItems.includes("Migraine Days") && (
-                    <div className="col-12 col-md border-1 p-2 box-2_Chart mb-3">
-                      <Charts
-                        title="Migraine days this month"
-                        value={migraineDays}
-                        increaseBy={percentageChangeMigraineDays}
-                      />
-                    </div>
-                  )}
-                  {activeItems.includes("Pain") && (
-                    <div className="col-12 col-md border-1 p-2 box-2_Chart ms-md-3 mb-3">
-                      <Charts
-                        title="Pain"
-                        value={painScore}
-                        increaseBy={percentageChangePainScore}
-                      />
-                    </div>
-                  )}
-                </div>
-  
-                <div className="row text-center">
-                  {activeItems.includes("Sleep") && (
-                    <div className="col-12 col-md border-1 me-md-2 p-2 box-2_Chart mb-3">
-                      <Charts
-                        title="Sleep"
-                        value={sleepScore}
-                        increaseBy={percentageChangeSleep}
-                      />
-                    </div>
-                  )}
-                  {activeItems.includes("Mood") && (
-                    <div className="col-12 col-md border-1 mx-md-2 p-2 box-2_Chart mb-3">
-                      <Charts
-                        title="Mood"
-                        value={moodScore}
-                        increaseBy={percentageChangeMood}
-                      />
-                    </div>
-                  )}
-                  {activeItems.includes("Work Life") && (
-                    <div className="col-12 col-md border-1 p-2 mx-md-2 box-2_Chart mb-3">
-                      <Charts
-                        title="Work/Life"
-                        value={worklifeScore}
-                        increaseBy={percentageChangeWorklife}
-                      />
-                    </div>
-                  )}
-                </div>
+              );
+            }
+            return (
+              <div className={`mon-grid${main && others.length ? "" : " mon-grid--no-main"}`}>
+                {main && (
+                  <div className="box-1_Chart mon-main">
+                    <Charts title={main.title} value={main.value} increaseBy={main.increaseBy} large />
+                  </div>
+                )}
+                {others.length > 0 && <div className={`mon-side${singleRow ? " mon-side--single" : ""}`}>
+                  {topRow.length > 0 && <div className="mon-row" style={{ "--cols": topRow.length }}>{topRow.map(card)}</div>}
+                  {bottomRow.length > 0 && <div className="mon-row" style={{ "--cols": bottomRow.length }}>{bottomRow.map(card)}</div>}
+                </div>}
               </div>
-            </div>
-          ) : (
-          <div className="d-flex flex-wrap justify-content-between gap-3">
-            {activeItems.includes("Pain Score") && (
-              <div className="col-12 col-md-3 border-1 p-2 box-1_Chart mb-3">
-                <Charts
-                  title="Pain Function Score"
-                  value={totalPainScore ? totalPainScore : 0}
-                  increaseBy={percentageChangeTotalPainScore !== null ? Number(percentageChangeTotalPainScore) : null}
-                />
-              </div>
-            )}
-            <div className="container col-12 col-md">
-              <div className="row">
-                {activeItems.includes("Pain") && (
-                  <div className="col-12 col-md border-1 p-2 box-2_Chart mb-3">
-                    <Charts
-                      title="Pain"
-                      value={painScore}
-                      increaseBy={percentageChangePainScore}
-                    />
-                  </div>
-                )}
-                {activeItems.includes("Sleep") && (
-                  <div className="col-12 col-md border-1 p-2 box-2_Chart ms-md-3 mb-3">
-                    <Charts
-                      title="Sleep"
-                      value={sleepScore}
-                      increaseBy={percentageChangeSleep}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="row text-center">
-                {activeItems.includes("Mood") && (
-                  <div className="col-12 col-md border-1 me-md-2 p-2 box-2_Chart mb-3">
-                    <Charts
-                      title="Mood"
-                      value={moodScore}
-                      increaseBy={percentageChangeMood}
-                    />
-                  </div>
-                )}
-                {activeItems.includes("Work Life") && (
-                  <div className="col-12 col-md border-1 mx-md-2 p-2 box-2_Chart mb-3">
-                    <Charts
-                      title="Work Life"
-                      value={worklifeScore}
-                      increaseBy={percentageChangeWorklife}
-                    />
-                  </div>
-                )}
-                {activeItems.includes("Activity") && (
-                  <div className="col-12 col-md border-1 p-2 mx-md-2 box-2_Chart mb-3">
-                    <Charts
-                      title="Activity"
-                      value={activityScore}
-                      increaseBy={percentageActivityScorePrev}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          )}
+            );
+          })()}
         </div>
         <div className="detail-container mt-2 bg-white">
           <div className="default-container">
-            <div className="row gx-0">
-              <div
-                className="col px-0 my-patiets-tab font-size-16"
-                onClick={() => handleOpenOffcanvas("Tracking")}
-              >
-                <div className="d-flex align-items-center ">
-                  <div className="outcome-card-header-cancat"></div>
-                  <div className="flex-items-between w-100 px-3">
-                    <div className="font-theme-color"> Continue Tracking</div>
-
-                    <div>
-                      <img src={RightArrow} alt="RightArrow" />
-                    </div>
-                  </div>
-                </div>
+            {!patientReady ? (
+              <div className="row gx-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="col"><BlockSkeleton height={52} title={false} /></div>
+                ))}
               </div>
-              <div
-                className="col px-0 my-patiets-tab font-size-16"
-                onClick={() => setWatchlistCanva(true)}
-              >
-                <div className="d-flex align-items-center ">
-                  <div className="outcome-card-header-cancat"></div>
-                  <div className="flex-items-between w-100 px-3">
-                    <div className="font-theme-color">
-                      {messageData?.iswatchlisted == true
-                        ? "Remove From WatchList "
-                        : "Add To Watchlist"}
+            ) : (() => {
+              // Action tiles, laid out per product as in Figma.
+              const watchlistLabel = messageData?.iswatchlisted == true ? "Remove from Watchlist" : "Add to Watchlist";
+              const tiles = isMigraine
+                ? [
+                    [
+                      { label: "Continue Tracking", onClick: () => handleOpenOffcanvas("Tracking") },
+                      { label: watchlistLabel, onClick: () => setWatchlistCanva(true) },
+                      { label: trendsTitle, onClick: () => handleOpenOffcanvas(trendsTitle) },
+                    ],
+                    [
+                      hasCoachAssigned && { label: "Coach Report Summary", onClick: () => handleOpenOffcanvas("Coach Report Summary") },
+                      hasCoachAssigned && { label: "Coach Messages", onClick: () => handleOpenOffcanvas("Message Coach") },
+                      { label: "Reports", onClick: () => handleOpenOffcanvas("Report") },
+                    ],
+                  ]
+                : [
+                    [
+                      { label: "Continue Tracking", onClick: () => handleOpenOffcanvas("Tracking") },
+                      // No separate Specific Monitoring screen exists; it opens the Reports panel.
+                      { label: "Specific Monitoring", onClick: () => handleOpenOffcanvas("Report") },
+                      { label: trendsTitle, onClick: () => handleOpenOffcanvas(trendsTitle) },
+                    ],
+                    [
+                      hasCoachAssigned && { label: "Coach Report Summary", onClick: () => handleOpenOffcanvas("Coach Report Summary") },
+                      hasCoachAssigned && { label: "Message Coach", onClick: () => handleOpenOffcanvas("Message Coach") },
+                      { label: watchlistLabel, onClick: () => setWatchlistCanva(true) },
+                    ],
+                  ];
+              return tiles.map((row, r) => (
+                <div key={r} className="action-tile-row">
+                  {row.filter(Boolean).map((tile) => (
+                    <div
+                      key={tile.label}
+                      className="action-tile"
+                      role="button"
+                      tabIndex={0}
+                      onClick={tile.onClick}
+                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && tile.onClick()}
+                    >
+                      <span className="action-tile-bar" />
+                      <span className="action-tile-label">{tile.label}</span>
+                      <img src={RightArrow} alt="" className="action-tile-chevron" />
                     </div>
-                    <div>
-                      <img src={RightArrow} alt="RightArrow" />
-                    </div>
-                  </div>
+                  ))}
                 </div>
-              </div>
-              <div
-                className="col px-0 my-patiets-tab font-size-16"
-                onClick={() => handleOpenOffcanvas(trendsTitle)}
-              >
-                <div className="d-flex align-items-center ">
-                  <div className="outcome-card-header-cancat"></div>
-                  <div className="flex-items-between w-100 px-3">
-                    <div className="font-theme-color">{trendsTitle}</div>
-                    <div>
-                      <img src={RightArrow} alt="RightArrow" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="row gx-0 mt-2">
-              {hasCoachAssigned && (
-                <div
-                  className="col px-0 my-patiets-tab font-size-16"
-                  onClick={() => handleOpenOffcanvas("Coach Report Summary")}
-                >
-                  <div className="d-flex align-items-center ">
-                    <div className="outcome-card-header-cancat"></div>
-                    <div className="flex-items-between w-100 px-3">
-                      <div className="font-theme-color">
-                        {" "}
-                        Coach Report Summary
-                      </div>
-                      <div>
-                        <img src={RightArrow} alt="RightArrow" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {hasCoachAssigned && (
-                <div
-                  className="col px-0 my-patiets-tab font-size-16"
-                  onClick={() => handleOpenOffcanvas("Message Coach")}
-                >
-                  <div className="d-flex align-items-center ">
-                    <div className="outcome-card-header-cancat"></div>
-                    <div className="flex-items-between w-100 px-3">
-                      <div className="font-theme-color"> Coach Messages</div>
-                      <div>
-                        <img src={RightArrow} alt="RightArrow" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-              <div
-                className="col px-0 my-patiets-tab font-size-16"
-                onClick={() => handleOpenOffcanvas("Report")}
-              >
-                <div className="d-flex align-items-center ">
-                  <div className="outcome-card-header-cancat"></div>
-                  <div className="flex-items-between w-100 px-3">
-                    <div className="font-theme-color"> Reports</div>
-                    <div>
-                      <img src={RightArrow} alt="RightArrow" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+              ));
+            })()}
           </div>
           <div className="">
             <Box className="px-3">
@@ -1104,12 +1189,8 @@ const MyPatientDetails = () => {
                 <AccordionDetails>
                   <MonitoringHistory
                     messageData={messageData}
+                    patientId={patientId}
                     refetch={refetch}
-                    msgPagination={pagination}
-                    page={page}
-                    handleChangePagess={handleChangePage}
-                    handleChangeRowsPerPagess={handleChangeRowsPerPage}
-                    rowsPerPages={rowsPerPage}
                     isLoadingPatientData={isLoadingPatientData}
                   />
                 </AccordionDetails>
@@ -1153,7 +1234,7 @@ const MyPatientDetails = () => {
             />
           )}
           <COffcanvasHeader>
-            <COffcanvasTitle className="">{title}</COffcanvasTitle>
+            <COffcanvasTitle className={title === "Report" ? "rpt-sheet-title" : ""}>{title}</COffcanvasTitle>
             <CCloseButton
               className="text-reset modal-close-cross me-3"
               onClick={() => {
@@ -1203,8 +1284,8 @@ const MyPatientDetails = () => {
                         type="submit"
                         className="btn btn-save ms-2 text-white fw-bold"
                         onClick={(e) => {
+                          // comments are cleared on success (see addMDNotesSuccess effect)
                           handleSubmit(e, "Continue-Tracking");
-                          setComments("");
                         }}
                         disabled={btnDisable === true}
                       >
@@ -1261,9 +1342,9 @@ const MyPatientDetails = () => {
                 </p>
               </div>
             ) : title === "Report" ? (
-              <div className="text-left">
+              <div className="text-left provider-report">
                 {isLoadingPatientData ? (
-                  <div className="text-center fs-18 py-4">Loading...</div>
+                  <><BlockSkeleton height={46} title={false} /><BlockSkeleton height={46} title={false} /><BlockSkeleton height={260} title={false} /></>
                 ) : (
                   <>
                     {/* Outcomes Accordion */}
@@ -1282,70 +1363,58 @@ const MyPatientDetails = () => {
                         </Typography>
                       </AccordionSummary>
                       <AccordionDetails>
-                        <div className="report-layout d-flex  mt-2">
-                          <div className="outcome-card-header-cancat-orange"></div>
-                          <div className="main-outcome-div">
-                            <div className="outcome-card-title">
-                              <div>Outcome Forms Reviewed</div>{" "}
-                            </div>
-
-                            <div className="fw-bold text-black me-3">
-                              {getUniqueQuestionnaireNames().length}
-                            </div>
-                          </div>
+                        {/* Figma: forms-reviewed box, divider, then 2 questionnaire cards per row */}
+                        <div className="rpt-forms-box">
+                          <span className="rpt-forms-label">Outcome Forms Reviewed</span>
+                          <span className="rpt-forms-count">{getReportQuestionnaireNames().length}</span>
                         </div>
 
-                        {/* Dynamic Questionnaire Cards */}
-                        <div className="row mt-3">
-                          {getUniqueQuestionnaireNames().length > 0
-                            ? getUniqueQuestionnaireNames().map((questionnaireName) => (
-                              <div key={questionnaireName} className="col-md-6 mb-3">
-                                <div className="outcome-card">
-                                  <div className="outcome-card-header">
-                                    <div className="d-flex py-3">
-                                      <div className="outcome-card-header-cancat"></div>
-                                      <h6 className="outcome-card-title ms-4">
-                                        {questionnaireName}
-                                      </h6>
-                                    </div>
-                                    <div className="hr-container">
-                                      <hr className="custom-hr" />
-                                    </div>
+                        {getReportQuestionnaireNames().length > 0 && (
+                          <>
+                            <hr className="rpt-divider" />
+                            <div className={`rpt-cards${getReportQuestionnaireNames().length === 1 ? " rpt-cards--single" : ""}`}>
+                              {getReportQuestionnaireNames().map((questionnaireName) => (
+                                <div key={questionnaireName} className="rpt-card">
+                                  <div className="rpt-card-title">
+                                    {isMidas(questionnaireName) && !/score/i.test(questionnaireName) ? `${questionnaireName} Score` : questionnaireName}
                                   </div>
-                                  <div className="outcome-card-body">
-                                    <div className="outcome-values">
-                                      {getQuestionnaireDataByName(questionnaireName)
-                                        .slice(0, 5)
-                                        .map((item, index) => {
-                                          let score;
-                                          if (questionnaireName === "PROMIS Global") {
-                                            score = item.promis_global_overall ?? "-";
-                                          } else if (
-                                            ["NDI", "FAAM", "ODI"].includes(
-                                              (questionnaireName || "").toUpperCase()
-                                            )
-                                          ) {
-                                            score = `${item.value}%`;
-                                          } else {
-                                            score = item.value;
-                                          }
+                                  <hr className="rpt-card-divider" />
+                                  <div className="rpt-values">
+                                    {getQuestionnaireDataByName(questionnaireName)
+                                      .slice(0, 4)
+                                      .map((item, index) => {
+                                        let score;
+                                        if (questionnaireName === "PROMIS Global") {
+                                          score = item.promis_global_overall ?? "-";
+                                        } else if (
+                                          ["NDI", "FAAM", "ODI"].includes(
+                                            (questionnaireName || "").toUpperCase()
+                                          )
+                                        ) {
+                                          score = `${item.value}%`;
+                                        } else if (isMidas(questionnaireName)) {
+                                          // Figma: "20- Grade III"
+                                          const grade = midasGrade(item);
+                                          score = grade ? `${item.value}- Grade ${grade}` : item.value ?? "-";
+                                        } else {
+                                          score = item.value;
+                                        }
 
-                                          return (
-                                            <div key={index} className="outcome-value-item">
-                                              <div className="outcome-number">{score}</div>
-                                              <div className="outcome-date">
-                                                {formatDate(item.date, "M/dd/yyyy")}
-                                              </div>
+                                        return (
+                                          <div key={index} className="rpt-value">
+                                            <div className="rpt-value-number">{score}</div>
+                                            <div className="rpt-value-date">
+                                              {formatDate(item.date, "M/dd/yyyy")}
                                             </div>
-                                          );
-                                        })}
-                                    </div>
+                                          </div>
+                                        );
+                                      })}
                                   </div>
                                 </div>
-                              </div>
-                            ))
-                            : null}
-                        </div>
+                              ))}
+                            </div>
+                          </>
+                        )}
                       </AccordionDetails>
                     </Accordion>
 
@@ -1396,12 +1465,12 @@ const MyPatientDetails = () => {
 
                     {/* Revive Engagement Accordion */}
                     <Accordion
-                      defaultExpanded
-                      expanded={true}
+                      defaultExpanded={false}
                       className="rounded-1 accordion-spacing"
                     >
                       <AccordionSummary
                         className="header-reports rounded"
+                        expandIcon={<ExpandMoreIcon />}
                         aria-controls="revive-content"
                         id="revive-header"
                       >
@@ -1417,7 +1486,7 @@ const MyPatientDetails = () => {
                               <span className="text-secondary">
                                 Monitoring Time
                               </span>
-                              <span className="fw-bold text-black ms-2">
+                              <span className="fw-bold font-theme-color ms-2">
                                 {" "}
                                 {formatTime(
                                   messageData?.session_ids?.reduce(
@@ -1441,10 +1510,30 @@ const MyPatientDetails = () => {
                             <div className="outcome-card-header-cancat-orange me-2"></div>
                             <div className="main-outcome-div">
                               <span className="text-secondary">
+                                Email Communications
+                              </span>
+                              <span className="fw-bold font-theme-color ms-2">
+                                {(() => {
+                                  // coach_email_count: list of emails sent (or count entries)
+                                  const list = messageData?.coach_email_count || [];
+                                  const n = list.reduce(
+                                    (sum, x) => sum + (typeof x === "number" ? x : Number(x?.count) || 1),
+                                    0
+                                  );
+                                  return `${n} ${n === 1 ? "email" : "emails"}`;
+                                })()}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="report-layout d-flex align-items-center mt-2 me-4">
+                            <div className="outcome-card-header-cancat-orange me-2"></div>
+                            <div className="main-outcome-div">
+                              <span className="text-secondary">
                                 Internal Messaging{" "}
                               </span>
-                              <span className="fw-bold text-black ms-2">
-                                {messageData?.messageCount}
+                              <span className="fw-bold font-theme-color ms-2">
+                                {`${messageData?.messageCount || 0} ${messageData?.messageCount === 1 ? "message" : "messages"}`}
                               </span>
                             </div>
                           </div>

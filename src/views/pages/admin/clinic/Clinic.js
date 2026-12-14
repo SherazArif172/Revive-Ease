@@ -6,7 +6,7 @@ import {
   COffcanvasTitle,
 } from "@coreui/react";
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import QRCode from "react-qr-code";
 import { useNavigate } from "react-router-dom";
 import Filter from "../../../../assets/icons/filter.png";

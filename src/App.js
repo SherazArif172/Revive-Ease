@@ -15,12 +15,9 @@ const DefaultLogin = React.lazy(() =>
   import("./Components/Login/DefaultLogin")
 );
 import { NotificationProvider } from "./Components/header/Notifications"; 
+import { PageSkeleton } from "./Components/Skeletons/Skeletons";
 
-const LoadingSpinner = () => (
-  <div className="pt-3 text-center">
-    <div className="sk-spinner sk-spinner-pulse"></div>
-  </div>
-);
+const LoadingSpinner = PageSkeleton;
 
 function App() {
   const dispatch = useDispatch();

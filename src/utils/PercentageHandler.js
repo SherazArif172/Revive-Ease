@@ -74,16 +74,24 @@ export const getFileExtension = (mimeType) => {
   return mimeType.split('/')[1];
 };
 
+// Score fields come either as a history list [{ value, date }] or, for newer
+// fields (e.g. migraine_score, migraine_days), as a single number. Normalise to a list.
+export const toScoreList = (v, date = null) => {
+  if (Array.isArray(v)) return v;
+  if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return [];
+  return [{ value: Number(v), date }];
+};
+
 export const extractGraphData = (data, monthStartDate) => {
   if (!data || !monthStartDate) return [];
 
   const targetMonth = monthStartDate.getMonth();
   const targetYear = monthStartDate.getFullYear();
 
-  const moodScores = data?.mood_score || [];
-  const painScores = data?.pain_score || [];
-  const sleepScores = data?.sleep_score || [];
-  const migraineDays = data?.migraine_days || [];
+  const moodScores = toScoreList(data?.mood_score).filter((e) => e?.date);
+  const painScores = toScoreList(data?.pain_score).filter((e) => e?.date);
+  const sleepScores = toScoreList(data?.sleep_score).filter((e) => e?.date);
+  const migraineDays = toScoreList(data?.migraine_days).filter((e) => e?.date);
 
   const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
 
@@ -131,10 +139,10 @@ export const extractGraphData = (data, monthStartDate) => {
 export const extractWeeklyGraphData = (data, weekStartDate) => {
   if (!data || !weekStartDate) return [];
 
-  const moodScores = data?.mood_score || [];
-  const painScores = data?.pain_score || [];
-  const sleepScores = data?.sleep_score || [];
-  const migraineDays = data?.migraine_days || [];
+  const moodScores = toScoreList(data?.mood_score).filter((e) => e?.date);
+  const painScores = toScoreList(data?.pain_score).filter((e) => e?.date);
+  const sleepScores = toScoreList(data?.sleep_score).filter((e) => e?.date);
+  const migraineDays = toScoreList(data?.migraine_days).filter((e) => e?.date);
 
   // Convert weekStartDate to Date object and calculate week range
   const startDate = new Date(weekStartDate);
@@ -453,14 +461,15 @@ export const getTillDatePatientReport = (patientData, maxDate, patientCreatedAt,
   while (currentMonth <= endMonth) {
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
-    const monthName = formatDate(currentMonth, 'MMM yyyy');
+    // Build the label from year/month directly: formatDate converts to UTC, which shifts local month-start midnight into the previous month.
+    const monthName = `${currentMonth.toLocaleString("en-US", { month: "short" })} ${year}`;
 
     // Get the last day of the month
     const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
 
     if (selectedCategory === "overall") {
       // Use total_pain_score for overall category
-      const overallScores = patientData?.total_pain_score || [];
+      const overallScores = toScoreList(patientData?.total_pain_score).filter((e) => e?.date);
 
       // Filter scores for current month (convert UTC to EST first)
       const monthData = overallScores.filter((item) => {
@@ -508,10 +517,10 @@ export const getTillDatePatientReport = (patientData, maxDate, patientCreatedAt,
 
     } else {
       // Use individual scores for specific categories
-      const painScores = patientData?.pain_score || [];
-      const moodScores = patientData?.mood_score || [];
-      const sleepScores = patientData?.sleep_score || [];
-      const migraineDays = patientData?.migraine_days || [];
+      const painScores = toScoreList(patientData?.pain_score).filter((e) => e?.date);
+      const moodScores = toScoreList(patientData?.mood_score).filter((e) => e?.date);
+      const sleepScores = toScoreList(patientData?.sleep_score).filter((e) => e?.date);
+      const migraineDays = toScoreList(patientData?.migraine_days).filter((e) => e?.date);
 
       // Helper function to get display value for a specific score type
       const getDisplayValue = (scores) => {

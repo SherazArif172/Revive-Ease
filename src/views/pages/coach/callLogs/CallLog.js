@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import Sorticon from "../../../../assets/icons/sort.png";
 import Edit from "../../../../assets/icons/edit.png";
 import FilterComponent from "../../../../utils/FilterComponent";

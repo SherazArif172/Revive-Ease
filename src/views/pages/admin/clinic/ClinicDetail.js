@@ -13,7 +13,7 @@ import {
   validateSelectOption,
 } from "../../../../utils/inputValidation";
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import Filter from "../../../../assets/icons/filter.png";
 import Addbutton from "../../../../assets/icons/plus.png";
 import Sorticon from "../../../../assets/icons/sort.png";
@@ -48,6 +48,7 @@ import { columnsClinicDetails } from "../../../../Components/DataTable/commonCol
 import DeleteModal from "../../../../Components/Modal/DeleteModal";
 import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
 import PatientEdit from "../patients/PatientEdit";
+import { TextSkeleton } from "../../../../Components/Skeletons/Skeletons";
 
 const ClinicDetail = () => {
   const onclose = () => {
@@ -555,7 +556,7 @@ const ClinicDetail = () => {
         </div>
         <div className="container-fluidic ps-3 pt-4 bg-white ">
           <h4>
-            <strong>{clinicNameHeader || "Loading..."}</strong>
+            <strong>{clinicNameHeader || <TextSkeleton width={140} />}</strong>
           </h4>
           <div className="row g-3 d-flex justify-content-between col-md-12  ">
             <div className="col-md-2 col-sm-6 py-2">

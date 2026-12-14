@@ -17,7 +17,22 @@ import EngagementFactors from "./EngagementFactors";
 import EngagementPatientReport from "./EngagementPatientReport";
 import { formatDate } from "../../../../utils/dateUtils";
 
+// Hours axis for the provider report: 0–10hr every 2hr (values are minutes),
+// growing in 2hr steps if a bar is longer than 10 hours.
+const hourTicks = (data) => {
+  const maxMins = Math.max(600, ...(data || []).map((d) => Number(d?.mins) || 0));
+  const top = Math.ceil(maxMins / 120) * 120;
+  return Array.from({ length: top / 120 + 1 }, (_, i) => i * 120);
+};
+const formatMins = (v) => {
+  const m = Math.round(Number(v) || 0);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
+};
+
 const PatientEngagement = ({ patientId, providerReportGraph }) => {
+  // Provider "Report" sheet follows its own Figma (hours axis, "Chill", month-only labels);
+  // the coach patient page keeps its current look.
+  const isProviderReport = !!providerReportGraph;
 
   const patientGraphData = useSelector((state) => state?.allPatients?.patient?.patientData);
 
@@ -51,7 +66,13 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
   const getLastDateOfMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   const lastMonthDate = getLastDateOfMonth(currentMonthDate);
   const [currentDateOfThisMonth, setCurrentDate] = useState(today);
-  const [currentWeekStart, setCurrentWeekStart] = useState(getWeekStart(today));
+  // Weekly = last 7 days ending today (e.g. 12/04/2026 - 12/10/2026); prev/next move by 7 days.
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
+    return start;
+  });
   const [selectedCategory, setSelectedCategory] = useState("overall");
   const [currentMonthDatePatient, setCurrentMonthDatePatient] = useState(new Date());
   const [currentTillDateMonth, setCurrentTillDateMonth] = useState(new Date());
@@ -142,23 +163,33 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
 
   const activeReportMonthYear = getReportMonthYear();
 
+  // MM/DD/YYYY for the API
+  const toApiDate = (date) => {
+    const d = new Date(date);
+    return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`;
+  };
+
+  // Total Time Spent period params:
+  //   Daily   -> ?startDate=12/10/2026&endDate=12/10/2026
+  //   Weekly  -> ?startDate=12/04/2026&endDate=12/10/2026
+  //   Monthly -> ?month=12&year=2026   (Login data calendar also uses month/year)
+  const periodParams =
+    graphType === "Time_spent_on_time" && selected === "Daily"
+      ? { startDate: toApiDate(currentDateOfThisMonth), endDate: toApiDate(currentDateOfThisMonth) }
+      : graphType === "Time_spent_on_time" && selected === "Weekly" && weekDates
+        ? { startDate: weekDates.startDate, endDate: weekDates.endDate }
+        : { month: activeReportMonthYear.month, year: activeReportMonthYear.year };
+
   // eslint-disable-next-line no-unused-vars
   const { data: patientData, refetch } = useGetPatientByIdQuery({
     id: patientId,
     page: "",
     rowsPerPage: "",
     currentTab: "Approved",
-    month: activeReportMonthYear.month,
-    year: activeReportMonthYear.year,
+    ...periodParams,
     graphType: graphType,
     actorId: user_id,
     actorType: actorType,
-    ...(selected === "Weekly" && graphType === "Time_spent_on_time" && weekDates
-      ? {
-        startDate: weekDates.startDate,
-        endDate: weekDates.endDate,
-      }
-      : {}),
   });
 
   function getWeekStart(date) {
@@ -622,7 +653,7 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
       fill: "#3D7E63" 
     },
     { 
-      name: "Relax", 
+      name: isProviderReport ? "Chill" : "Relax", 
       value: totalTimeMonthly > 0 ? (relaxTimeMonthly / totalTimeMonthly) * 100 : 0, 
       fill: "#ABA03B" 
     },
@@ -646,7 +677,7 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
       fill: "#3D7E63" 
     },
     { 
-      name: "Relax", 
+      name: isProviderReport ? "Chill" : "Relax", 
       value: totalTimeDaily > 0 ? (relaxTimeDaily / totalTimeDaily) * 100 : 0, 
       fill: "#ABA03B" 
     },
@@ -670,7 +701,7 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
       fill: "#3D7E63" 
     },
     { 
-      name: "Relax", 
+      name: isProviderReport ? "Chill" : "Relax", 
       value: totalTimeWeekly > 0 ? (relaxTimeWeekly / totalTimeWeekly) * 100 : 0, 
       fill: "#ABA03B" 
     },
@@ -713,7 +744,7 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
                   customInput={
                     <div className="d-flex align-items-center">
                       <input
-                        value={selectedDate ? formatDate(selectedDate, 'MMMM yyyy') : ''}
+                        value={selectedDate ? formatDate(selectedDate, isProviderReport ? 'MMMM' : 'MMMM yyyy') : ''}
                         readOnly
                         className="border-0 fw-bold font-orange pointer bg-transparent"
                         style={{ width: '140px' }}
@@ -798,7 +829,7 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
           <div className="d-flex justify-content-between align-items-center">
             <div>
               <p className="month-text mt-3">
-                <b>Total Time Spent On Revive</b>
+                <b>{isProviderReport ? "Total Time Spent on Revive" : "Total Time Spent On Revive"}</b>
               </p>
             </div>
             <div>
@@ -879,8 +910,8 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
                   onClick={handlePrevMonth}
                   alt="Previous"
                 />
-                <b className="me-2">
-                  {formatDate(currentMonthDate, "MMMM yyyy")}
+                <b className={`me-2${isProviderReport ? " font-theme-color fw-semibold" : ""}`}>
+                  {formatDate(currentMonthDate, isProviderReport ? "MMMM" : "MMMM yyyy")}
                 </b>
                 <img loading="lazy"
                   className="mx-2 pointer"
@@ -934,10 +965,11 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
                       <XAxis dataKey="name" tickFormatter={(tick) => tick} />
                       <YAxis
                         tick={{ width: 75 }}
-                        ticks={[0, 30, 60, 90, 120]}
-                        tickFormatter={(tick) => `${tick} mins`}
+                        ticks={isProviderReport ? hourTicks(monthDays) : [0, 30, 60, 90, 120]}
+                        domain={isProviderReport ? [0, hourTicks(monthDays).slice(-1)[0]] : undefined}
+                        tickFormatter={(tick) => (isProviderReport ? `${tick / 60}hr` : `${tick} mins`)}
                       />
-                      <Tooltip cursor={{ fill: "white" }} />
+                      <Tooltip cursor={{ fill: "white" }} formatter={isProviderReport ? (v) => [formatMins(v), "Time"] : undefined} />
                       <CartesianGrid
                         horizontal={true}
                         vertical={false}
@@ -960,10 +992,11 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
                       <XAxis dataKey="name" />
                       <YAxis
                         tick={{ width: 75 }}
-                        ticks={[0, 30, 60, 90, 120]}
-                        tickFormatter={(tick) => `${tick} mins`}
+                        ticks={isProviderReport ? hourTicks(weekData) : [0, 30, 60, 90, 120]}
+                        domain={isProviderReport ? [0, hourTicks(weekData).slice(-1)[0]] : undefined}
+                        tickFormatter={(tick) => (isProviderReport ? `${tick / 60}hr` : `${tick} mins`)}
                       />
-                      <Tooltip cursor={{ fill: "white" }} />
+                      <Tooltip cursor={{ fill: "white" }} formatter={isProviderReport ? (v) => [formatMins(v), "Time"] : undefined} />
                       <CartesianGrid
                         horizontal={true}
                         vertical={false}
@@ -988,10 +1021,11 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
                         <YAxis
                           tick={{ width: 75 }}
                           allowDataOverflow
-                          ticks={[0, 30, 60, 90, 120]}
-                          tickFormatter={(tick) => `${tick} mins`}
+                          ticks={isProviderReport ? hourTicks(dailyData) : [0, 30, 60, 90, 120]}
+                          domain={isProviderReport ? [0, hourTicks(dailyData).slice(-1)[0]] : undefined}
+                          tickFormatter={(tick) => (isProviderReport ? `${tick / 60}hr` : `${tick} mins`)}
                         />
-                        <Tooltip cursor={{ fill: "white" }} />
+                        <Tooltip cursor={{ fill: "white" }} formatter={isProviderReport ? (v) => [formatMins(v), "Time"] : undefined} />
                         <CartesianGrid
                           horizontal={true}
                           vertical={false}
@@ -1094,12 +1128,16 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
 
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center" }}>
+                    {(!isProviderReport || !(
+                      (selected === "Daily" && filteredDataGraphPerDay.length) ||
+                      (selected === "Weekly" && filteredDataGraphperWeek.length) ||
+                      (selected === "Monthly" && filteredDataGraph.length)
+                    )) && <div style={{ display: "flex", alignItems: "center" }}>
                       <div className=" box-size box-color-5"></div>
                       <div>
                         <p className="log-text-room">No Data</p>
                       </div>
-                    </div>
+                    </div>}
                     <div style={{ display: "flex", alignItems: "center" }}>
                       <div className=" box-size box-color-1"></div>
                       <div>
@@ -1109,7 +1147,7 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
                     <div style={{ display: "flex", alignItems: "center" }}>
                       <div className=" box-size box-color-2"></div>
                       <div>
-                        <p className="log-text-room">Relax</p>
+                        <p className="log-text-room">{isProviderReport ? "Chill" : "Relax"}</p>
                       </div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center" }}>

@@ -1,6 +1,6 @@
 import { TablePagination } from "@mui/material";
 import React from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { customStylesJourney } from "../../../../Components/DataTable/CustomStyle";
 import { columnsJourney } from "../../../../Components/DataTable/commonColumn";
 import Sorticon from "../../../../assets/icons/sort.png";

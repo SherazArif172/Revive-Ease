@@ -2,8 +2,8 @@ import adminHandler from "./adminMock";
 import coachHandler from "./coachMock";
 import providerHandler from "./providerMock";
 
-// TEMP: serve dummy data instead of calling the real backend. Set to false to restore real API calls.
-export const MOCK_ENABLED = true;
+// Sample-data mode: true = dummy data and fake login (no backend). false = real login and real API calls.
+export const MOCK_ENABLED = false;
 
 // Switch the dashboard role with ?role=admin|sub%20admin|coach|provider|clinic%20admin (persisted in localStorage).
 export const getMockRole = () => {

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { customStylesCreateBilling } from "../../../../Components/DataTable/CustomStyle";
@@ -7,6 +7,7 @@ import BackArrow from "../../../../assets/icons/backArrow.png";
 import Sorticon from "../../../../assets/icons/sort.png";
 import { useGetCreatedBillStatusQuery } from "../../../../redux/apis/billing_api";
 import { formatDateOnly } from "../../../../utils/dateUtils";
+import { BlockSkeleton } from "../../../../Components/Skeletons/Skeletons";
 
 
 const BilledStatus = () => {
@@ -110,7 +111,7 @@ const BilledStatus = () => {
             </div>
             <div className="mt-3">
                 {loading ? (
-                    <div className="text-center">Loading...</div>
+                    <BlockSkeleton lines={3} title={false} />
                 ) : error ? (
                     <div className="alert alert-danger">{error}</div>
                 ) : (

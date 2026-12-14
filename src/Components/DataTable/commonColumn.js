@@ -298,7 +298,32 @@ export const createColumnsPatient = ({
   userType,
   handleEditModal,
   handleDiagnosisModal,
-}) => [
+}) => {
+  // Figma has two different patient lists:
+  //  - Admin > Patients (Admin / Sub Admin): Name, Email ID, Gender, Coach, Insurance, Registered On, Action
+  //  - Clinic Admin > List of Patients: adds DOB, Diagnosis, Provider, Clinic Name, Status
+  const isAdminView = userType === "admin" || userType === "sub admin";
+  const fullName = (p) =>
+    `${p?.last_name || ""} ${p?.middle_name?.charAt(0)?.toUpperCase() || ""} ${p?.first_name || ""}`.trim();
+  const coachColumn = {
+    name: (
+      <span
+        style={{ cursor: 'pointer', userSelect: 'none' }}
+
+      >
+        Coach
+      </span>
+    ),
+    selector: "coach.last_name", // <-- string for sorting
+    cell: row => (
+      <span title={fullName(row?.coach)} data-tag="allowRowEvents">
+        {fullName(row?.coach) || (isAdminView ? "--" : "")}
+      </span>
+    ),
+    sortField: "coach.last_name",
+    sortable: true,
+  };
+  return [
     {
       name: (
         <span
@@ -311,7 +336,8 @@ export const createColumnsPatient = ({
       sortField: "last_name",
       selector: "last_name", // <-- string for sorting
       cell: row => (
-        <div title={row?.first_name} data-tag="allowRowEvents">
+        <div title={row?.first_name} data-tag="allowRowEvents" className={isAdminView ? "d-flex align-items-center" : undefined}>
+          {isAdminView ? <img loading="lazy" src={UserIcon} className="me-2" alt="" /> : null}
           {`${row.last_name || ""} ${row.middle_name?.charAt(0)?.toUpperCase() || ""} ${row.first_name || ""}`}
 
         </div>
@@ -324,7 +350,7 @@ export const createColumnsPatient = ({
           style={{ cursor: 'pointer', userSelect: 'none' }}
 
         >
-          Email
+          {isAdminView ? "Email ID" : "Email"}
         </span>
       ),
       sortField: "email",
@@ -354,7 +380,7 @@ export const createColumnsPatient = ({
       ),
       sortable: true,
     },
-    {
+    ...(isAdminView ? [] : [{
       name: (
         <span
           style={{ cursor: 'pointer', userSelect: 'none' }}
@@ -370,8 +396,10 @@ export const createColumnsPatient = ({
         </span>
       ),
       sortable: true,
-    },
-    ...(currentTab === "Approved" ? [
+    }]),
+    // Admin: Coach on every tab, no Diagnosis / Provider.
+    ...(isAdminView ? [coachColumn] : []),
+    ...(!isAdminView && currentTab === "Approved" ? [
       {
         name: (
           <span
@@ -391,26 +419,9 @@ export const createColumnsPatient = ({
         sortable: true,
       }
     ] : []),
-    ...(isApproved
+    ...(!isAdminView && isApproved
       ? [
-        {
-          name: (
-            <span
-              style={{ cursor: 'pointer', userSelect: 'none' }}
-
-            >
-              Coach
-            </span>
-          ),
-          selector: "coach.last_name", // <-- string for sorting
-          cell: row => (
-            <span title={`${row?.coach?.last_name || ""} ${row?.coach?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.coach?.first_name || ""}`} data-tag="allowRowEvents">
-              {`${row?.coach?.last_name || ""} ${row?.coach?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.coach?.first_name || ""}`}
-            </span>
-          ),
-          sortField: "coach.last_name",
-          sortable: true,
-        },
+        coachColumn,
         {
           name: (
             <span
@@ -447,7 +458,7 @@ export const createColumnsPatient = ({
       sortField: "insurance",
       sortable: true,
     },
-    {
+    ...(isAdminView ? [] : [{
       name: (
         <span
           style={{ cursor: 'pointer', userSelect: 'none' }}
@@ -463,7 +474,7 @@ export const createColumnsPatient = ({
       ),
       sortField: "clinic_name",
       sortable: true,
-    },
+    }]),
     {
       name: (
         <span
@@ -481,7 +492,7 @@ export const createColumnsPatient = ({
       sortField: "createdAt",
       sortable: true,
     },
-    {
+    ...(isAdminView ? [] : [{
       name: (
         <span
           style={{ cursor: 'pointer', userSelect: 'none' }}
@@ -506,7 +517,7 @@ export const createColumnsPatient = ({
         );
       },
       sortable: true,
-    },
+    }]),
     {
       name: "Action",
       button: true,
@@ -527,6 +538,7 @@ export const createColumnsPatient = ({
 
     },
   ];
+};
 
 export const createColumnsPatientProvider = ({
   isApproved,
@@ -637,14 +649,15 @@ export const columnsApproved = ({
   {
     name: (
       <span style={{ cursor: 'pointer', userSelect: 'none' }} >
-        Patient ID
+        User ID
       </span>
     ),
     id: 'patient_id',
     sortField: 'patient_id',
     selector: (row) => row.patient_id,
-    cell: (row) => row?.patient_id,
+    cell: (row) => <span style={{ whiteSpace: "nowrap" }}>{row?.patient_id || "--"}</span>,
     sortable: true,
+    minWidth: "145px",
   },
   {
     name: (
@@ -655,8 +668,10 @@ export const columnsApproved = ({
     id: 'last_name',
     sortField: 'last_name',
     selector: (row) => row.last_name,
-    cell: (row) => `${row?.last_name ? row?.last_name : ""} ${row?.middle_name ? row?.middle_name?.charAt(0)?.toUpperCase() : ""} ${row?.first_name ? row?.first_name : ""}`,
+    // Figma: "First Last"
+    cell: (row) => [row?.first_name, row?.last_name].filter(Boolean).join(" ") || "--",
     sortable: true,
+    minWidth: "140px",
   },
   {
     name: (
@@ -666,8 +681,15 @@ export const columnsApproved = ({
     ),
     id: 'product',
     sortField: 'product',
-    selector: (row) => row?.product || (/migraine/i.test(row?.diagnosis || "") ? "Migraine App" : "Pain App"),
+    // From the backend's `product` only; nothing sent -> "--".
+    selector: (row) =>
+      /migraine/i.test(row?.product || "")
+        ? "Migraine App"
+        : /pain/i.test(row?.product || "")
+          ? "Pain App"
+          : row?.product || "--",
     sortable: true,
+    minWidth: "118px",
   },
   {
     name: (
@@ -677,7 +699,7 @@ export const columnsApproved = ({
     ),
     id: 'gender',
     sortField: 'gender',
-    selector: (row) => row?.gender?.charAt(0)?.toUpperCase() + row?.gender?.slice(1),
+    selector: (row) => (row?.gender ? row.gender.charAt(0).toUpperCase() + row.gender.slice(1) : "--"),
     sortable: true,
   },
   {
@@ -688,8 +710,9 @@ export const columnsApproved = ({
     ),
     id: 'diagnosis',
     sortField: 'diagnosis',
-    selector: (row) => row?.diagnosis,
+    selector: (row) => row?.diagnosis || "--",
     sortable: true,
+    minWidth: "130px",
   },
   {
     name: (
@@ -699,7 +722,8 @@ export const columnsApproved = ({
     ),
     id: 'coach.last_name',
     sortField: 'coach.last_name',
-    selector: (row) => `${row?.coach?.last_name ? row?.coach?.last_name : ""} ${row?.coach?.middle_name ? row?.coach?.middle_name?.charAt(0)?.toUpperCase() : ""} ${row?.coach?.first_name ? row?.coach?.first_name : ""}`,
+    // Figma: "First Last"; no coach -> "--"
+    selector: (row) => [row?.coach?.first_name, row?.coach?.last_name].filter(Boolean).join(" ") || "--",
     sortable: true,
   },
   {
@@ -710,8 +734,9 @@ export const columnsApproved = ({
     ),
     id: 'insurance',
     sortField: 'insurance',
-    selector: (row) => row?.insurance,
+    selector: (row) => (row?.insurance ? row.insurance.charAt(0).toUpperCase() + row.insurance.slice(1) : "--"),
     sortable: true,
+    minWidth: "130px",
   },
   {
     name: (
@@ -721,8 +746,9 @@ export const columnsApproved = ({
     ),
     id: 'createdAt',
     sortField: 'createdAt',
-    selector: (row) => formatDate(row?.createdAt || row?.createdAt, "MM/dd/yyyy"),
+    selector: (row) => (row?.createdAt ? formatDate(row.createdAt, "MM/dd/yyyy") : "--"),
     sortable: true,
+    minWidth: "150px",
   },
   {
     name: "Action",
@@ -1105,7 +1131,7 @@ export const columnsMDNotes = ({
       grow: 3,
     },
     {
-      name: "Created At",
+      name: "Created On",
       selector: (row) => new Date(row?.created_on),
       sortable: true,
       cell: (row) => formatDate(row?.created_on, "MM/dd/yyyy"),
@@ -1261,7 +1287,7 @@ export const columnsMonitoringHistory = ({ setDeleteModal, setRowData }) => [
     ),
   },
   {
-    name: "Created At",
+    name: "Created On",
     selector: (row) => new Date(row?.created_on),
     sortable: true,
     cell: (row) => formatDate(row?.created_on, "MM/dd/yyyy"),
@@ -2062,52 +2088,32 @@ export const auditLogColumns = [
   }
 ];
 
-export const EngagemenetMedicineColumns = () => [
-  {
-    name: 'Date Logged',
-    selector: (row) => formatDateOnly(row?.log_date, "MM/dd/yyyy"),
-    sortable: true,
-  },
-  {
-    name: 'Medicine Name',
-    selector: (row) => Array.isArray(row?.flare_up_medicine)
-      ? row.flare_up_medicine.join(", ")
-      : row?.flare_up_medicine || "-",
-    cell: (row) => {
-      const medicines = Array.isArray(row?.flare_up_medicine)
-        ? row.flare_up_medicine.join(", ")
-        : row?.flare_up_medicine || "-";
-
-      return (
-        <div
-          title={medicines}
-          style={{
-            whiteSpace: "normal",
-            wordBreak: "break-word",
-          }}
-        >
-          {medicines}
-        </div>
-      );
+// Figma order: Medication Name | Use Frequency | Logged Reason | Patient Reported Benefit | Date Logged
+export const EngagemenetMedicineColumns = () => {
+  const medNames = (row) => {
+    const list = Array.isArray(row?.flare_up_medicine)
+      ? row.flare_up_medicine.filter(Boolean)
+      : row?.flare_up_medicine
+        ? [row.flare_up_medicine]
+        : [];
+    return list.length ? list.join(", ") : "--";
+  };
+  const wrap = (text) => (
+    <div title={text} style={{ whiteSpace: "normal", wordBreak: "break-word", padding: "6px 0" }}>{text}</div>
+  );
+  return [
+    { name: "Medication Name", selector: medNames, cell: (row) => wrap(medNames(row)), sortable: true, grow: 2 },
+    { name: "Use Frequency", selector: (row) => row?.Medicine_time || "--", cell: (row) => wrap(row?.Medicine_time || "--"), sortable: true, grow: 1.5 },
+    { name: "Logged Reason", selector: (row) => row?.logged || "--", sortable: true },
+    {
+      name: <div style={{ whiteSpace: "normal" }}>Patient Reported Benefit</div>,
+      selector: (row) => (row?.helpful && row.helpful !== "N/A" ? row.helpful : row?.helpful || "--"),
+      sortable: true,
+      minWidth: "170px",
     },
-    sortable: true,
-  },
-  {
-    name: 'Use Frequency',
-    selector: (row) => row?.Medicine_time || "-",
-    sortable: true,
-  },
-  {
-    name: 'Logged Reason',
-    selector: (row) => row?.logged,
-    sortable: true,
-  },
-  {
-    name: 'Patient Reported Benefit',
-    selector: (row) => row.helpful || "-",
-    sortable: true,
-  },
-];
+    { name: "Date Logged", selector: (row) => (row?.log_date ? formatDateOnly(row.log_date, "MM/dd/yyyy") : "--"), sortable: true },
+  ];
+};
 
 
 const categoryMap = {

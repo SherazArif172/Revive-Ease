@@ -7,7 +7,7 @@ import MenuItem from "@mui/material/MenuItem";
 import OutlinedInput from "@mui/material/OutlinedInput";
 import Select from "@mui/material/Select";
 import React, { useEffect, useState, useMemo } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import DatePicker from "react-datepicker";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -41,6 +41,7 @@ const CoachPatient = () => {
     coachName: "",
     diagnosis: "",
     insurance: "",
+    product: "",
     provider: "",
     registrationDateFrom: "",
     registrationDateTo: "",
@@ -95,6 +96,7 @@ const CoachPatient = () => {
     diagnosis: "",
     provider: "",
     insurance: "",
+    product: "",
     last_name: "",
     coachNotAssigned: false,
   });
@@ -167,6 +169,7 @@ const CoachPatient = () => {
       coachName: "",
       diagnosis: "",
       insurance: "",
+      product: "",
       provider: "",
       registrationDateFrom: null,
       registrationDateTo: null,
@@ -179,6 +182,7 @@ const CoachPatient = () => {
       coachName: "",
       diagnosis: "",
       insurance: "",
+      product: "",
       provider: "",
       registrationDateFrom: "",
       registrationDateTo: "",
@@ -505,6 +509,7 @@ const CoachPatient = () => {
 
 
       <FilterCanvas
+        showProduct
         handleDateChange={handleDateChange}
         visible={visible}
         tempFilter={tempFilter}

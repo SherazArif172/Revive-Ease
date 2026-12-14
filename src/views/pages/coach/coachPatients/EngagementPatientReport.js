@@ -28,7 +28,12 @@ const EngagementPatientReport = ({
     patientCreatedAt,
     showMigraineDays = false
 }) => {
-    console.log(tillDateData, "tillDateData");
+    // Overall uses total_pain_score, which may be on a 0–10 or 0–100 scale.
+    const overallSource = patientReport === "monthly" ? monthData : patientReport === "till_date" ? tillDateData : weeklyData;
+    const overallMax = Math.max(0, ...(overallSource || []).map((d) => Number(d?.value) || 0));
+    const overallAxis = overallMax > 10
+        ? { domain: [0, 100], ticks: [0, 20, 40, 60, 80, 100] }
+        : { domain: [0, 10], ticks: [0, 2, 4, 6, 8, 10] };
 
 
     const getTillDateRange = () => {
@@ -142,64 +147,7 @@ const EngagementPatientReport = ({
                             </button>
                         </div>
                     </div>
-                    <div
-                        className="row d-flex mt-3 justify-content-between gap-3 "
-                        style={{ flexWrap: "wrap" }}
-                    >
-                        <div
-                            className={`${selectedCategory === "overall"
-                                ? "button-patient-1"
-                                : "button-patient-2"
-                                }  pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "overall" ? "active" : ""
-                                }`}
-                            onClick={() => handleCategoryClick("overall")}
-                        >
-                            <span>Overall</span>
-                        </div>
-                        <div
-                            className={`${selectedCategory === "pain"
-                                ? "button-patient-pain "
-                                : "button-patient-2"
-                                } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "pain" ? "active" : ""
-                                }`}
-                            onClick={() => handleCategoryClick("pain")}
-                        >
-                            <span>Pain</span>
-                        </div>
-                        <div
-                            className={`${selectedCategory === "mood"
-                                ? "button-patient-mood"
-                                : "button-patient-2"
-                                } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "mood" ? "active" : ""
-                                }`}
-                            onClick={() => handleCategoryClick("mood")}
-                        >
-                            <span>Mood</span>
-                        </div>
-                        <div
-                            className={`${selectedCategory === "sleep"
-                                ? "button-patient-sleep"
-                                : "button-patient-2"
-                                } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "sleep" ? "active" : ""
-                                }`}
-                            onClick={() => handleCategoryClick("sleep")}
-                        >
-                            <span>Sleep</span>
-                        </div>
-                        {showMigraineDays && (
-                            <div
-                                className={`${selectedCategory === "migraine_days"
-                                    ? "button-patient-1"
-                                    : "button-patient-2"
-                                    } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "migraine_days" ? "active" : ""
-                                    }`}
-                                onClick={() => handleCategoryClick("migraine_days")}
-                            >
-                                <span>Migraine Days</span>
-                            </div>
-                        )}
-                    </div>
-                    <div className="mt-3">
+                    <div className="mt-2">
                         {patientReport === "monthly" ? (
                             <div>
                                 <p className="month-text flex items-center">
@@ -270,6 +218,63 @@ const EngagementPatientReport = ({
                             </p>
                         )}
                     </div>
+                    <div
+                        className="row d-flex mt-3 justify-content-between gap-3 "
+                        style={{ flexWrap: "wrap" }}
+                    >
+                        <div
+                            className={`${selectedCategory === "overall"
+                                ? "button-patient-1"
+                                : "button-patient-2"
+                                }  pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "overall" ? "active" : ""
+                                }`}
+                            onClick={() => handleCategoryClick("overall")}
+                        >
+                            <span>Overall</span>
+                        </div>
+                        <div
+                            className={`${selectedCategory === "pain"
+                                ? "button-patient-pain "
+                                : "button-patient-2"
+                                } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "pain" ? "active" : ""
+                                }`}
+                            onClick={() => handleCategoryClick("pain")}
+                        >
+                            <span>Pain</span>
+                        </div>
+                        <div
+                            className={`${selectedCategory === "mood"
+                                ? "button-patient-mood"
+                                : "button-patient-2"
+                                } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "mood" ? "active" : ""
+                                }`}
+                            onClick={() => handleCategoryClick("mood")}
+                        >
+                            <span>Mood</span>
+                        </div>
+                        <div
+                            className={`${selectedCategory === "sleep"
+                                ? "button-patient-sleep"
+                                : "button-patient-2"
+                                } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "sleep" ? "active" : ""
+                                }`}
+                            onClick={() => handleCategoryClick("sleep")}
+                        >
+                            <span>Sleep</span>
+                        </div>
+                        {showMigraineDays && (
+                            <div
+                                className={`${selectedCategory === "migraine_days"
+                                    ? "button-patient-1"
+                                    : "button-patient-2"
+                                    } pointer fw-bold d-flex col justify-content-between p-2 ${selectedCategory === "migraine_days" ? "active" : ""
+                                    }`}
+                                onClick={() => handleCategoryClick("migraine_days")}
+                            >
+                                <span>Migraine Days</span>
+                            </div>
+                        )}
+                    </div>
                     <div className="row">
                         <div className="col-12 mt-4" style={{ height: "300px" }}>
                             <ResponsiveContainer width="100%" height={200}>
@@ -282,7 +287,7 @@ const EngagementPatientReport = ({
                                         >
                                             <CartesianGrid strokeDasharray="3 3" />
                                             <XAxis dataKey="name" />
-                                            <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} />
+                                            <YAxis domain={overallAxis.domain} ticks={overallAxis.ticks} />
                                             <Tooltip />
                                             <Area dataKey="value" stroke="#82ca9d" fill="#82ca9d" />
                                         </AreaChart>
@@ -299,7 +304,7 @@ const EngagementPatientReport = ({
                                                 textAnchor="end"
                                                 height={60}
                                             />
-                                            <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} />
+                                            <YAxis domain={overallAxis.domain} ticks={overallAxis.ticks} />
                                             <Tooltip
                                                 formatter={(value) => [`${value}`, 'Score']}
                                                 labelFormatter={(label) => `Month: ${label}`}
@@ -319,7 +324,7 @@ const EngagementPatientReport = ({
                                         >
                                             <CartesianGrid strokeDasharray="3 3" />
                                             <XAxis dataKey="name" />
-                                            <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} />
+                                            <YAxis domain={overallAxis.domain} ticks={overallAxis.ticks} />
                                             <Tooltip />
                                             <Area dataKey="value" stroke="#82ca9d" fill="#82ca9d" />
                                         </AreaChart>

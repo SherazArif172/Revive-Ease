@@ -3,14 +3,11 @@ import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useLocation } from "react-router-dom";
 import { MOCK_ENABLED, mockUser } from "./mocks";
 import { setUserData } from "./redux/reducers/userReducer";
+import { PageSkeleton } from "./Components/Skeletons/Skeletons";
 
 const MOCK_ROLES = ["admin", "sub admin", "coach", "provider", "clinic admin"];
 
-const Spinner = () => (
-  <div className="pt-3 text-center">
-    <div className="sk-spinner sk-spinner-pulse"></div>
-  </div>
-);
+const Spinner = PageSkeleton;
 
 const ProtectedRoute = ({ element }) => {
   const dispatch = useDispatch();

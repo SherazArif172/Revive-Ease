@@ -1,12 +1,6 @@
-import {
-  CCloseButton,
-  COffcanvas,
-  COffcanvasBody,
-  COffcanvasHeader,
-  COffcanvasTitle,
-} from "@coreui/react";
+import { COffcanvas, COffcanvasBody } from "@coreui/react";
 import React, { useEffect, useState } from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../Components/DataTable/DataTable";
 import DatePicker from "react-datepicker";
 import { useNavigate, useLocation } from "react-router-dom";
 import customStyles from "../../../Components/DataTable/CustomStyle";
@@ -19,9 +13,96 @@ import PaginationComponent from "../../../utils/Pagination";
 import { toast } from "react-toastify";
 import { useGetAllProvierListQuery } from "../../../redux/apis/provider_api";
 import { useNotifications } from "../../../Components/header/Notifications";
+import { useLazyGetPatientSignoffEscalationsQuery } from "../../../redux/apis/md_notes_api";
 
 // Figma colours for the Engagement column.
-const ENGAGEMENT_COLORS = { Good: "#3F7E1E", Average: "#9A8F1C", Poor: "#A61B1B" };
+const ENGAGEMENT_COLORS = { Good: "#3E792F", Average: "#9A8F1C", Poor: "#A61B1B" };
+
+// Bottom-sheet header from the Figma: drag handle, title, round close button.
+const SheetHeader = ({ title, onClose }) => (
+  <div className="signoff-sheet-header">
+    <span className="signoff-sheet-handle" />
+    <h5 className="signoff-sheet-title">{title}</h5>
+    <button type="button" className="signoff-sheet-close" onClick={onClose} aria-label="Close">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#4E4B66" strokeWidth="1.8" strokeLinecap="round">
+        <path d="M1 1l12 12M13 1L1 13" />
+      </svg>
+    </button>
+  </div>
+);
+
+// POST /patients/bulk-comments must keep the ORIGINAL requester (the coach who asked for sign-off)
+// in requestedBy. It may come as an id string or a populated { _id } object.
+const idOf = (v) => (v && typeof v === "object" ? v._id || v.id : v) || null;
+// A coach escalation stores the coach as escalatedBy (coach "Escalate" form), not requestedBy.
+const originalRequesterId = (patient) =>
+  idOf(patient?.signOffRequests?.[0]?.requestedBy) ||
+  idOf(patient?.latestEscalation?.requestedBy) ||
+  idOf(patient?.latestEscalation?.escalatedBy);
+
+// First non-empty list among the candidates (a single object counts as a list of one).
+const firstArray = (...candidates) => {
+  for (const c of candidates) {
+    if (Array.isArray(c) && c.length) return c;
+    if (c && typeof c === "object" && !Array.isArray(c)) return [c];
+  }
+  return [];
+};
+
+// From GET /patients/getpatientsignoffescalations/:id?month=MM-YYYY: the sign-off request to answer
+// (this month's Pending one first, else the latest).
+const pickSignOffRequest = (res, month) => {
+  // Real backend nests them under data.patient; the mocks put them at data.signOffRequests.
+  const list = firstArray(
+    res?.data?.signOffRequests,
+    res?.data?.patient?.signOffRequests,
+    res?.signOffRequests
+  );
+  if (!Array.isArray(list) || !list.length) return null;
+  const byDate = [...list].sort((a, b) => new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0));
+  return (
+    byDate.find((r) => r?.month === month && /pending/i.test(r?.providerDecision || "")) ||
+    byDate.find((r) => r?.month === month) ||
+    byDate[0]
+  );
+};
+const pickEscalation = (res) => {
+  // Coach "Escalate" saves patient.isEscalation (object or array); some responses use escalations.
+  const list = firstArray(
+    res?.data?.escalations,
+    res?.data?.patient?.escalations,
+    res?.data?.patient?.isEscalation,
+    res?.escalations
+  );
+  return Array.isArray(list) && list.length
+    ? [...list].sort((a, b) => new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0))[0]
+    : null;
+};
+
+// Pain scores can arrive as long floats (50.300000000000004): show at most 1 decimal.
+const fmtPain = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? v : Math.round(n * 10) / 10;
+};
+
+// Coach summary text as bullet points (one per line the coach wrote).
+const summaryLines = (patient, details) => {
+  // Escalations store the coach text as coachSummary (older data: comment_to_provider).
+  const text =
+    patient?.latestEscalation?.comment_to_provider ||
+    patient?.latestEscalation?.coachSummary ||
+    patient?.latestCoachReport?.description ||
+    patient?.latestCoachReport?.report_name ||
+    details?.escalation?.comment_to_provider ||
+    details?.escalation?.coachSummary ||
+    details?.request?.comment_to_provider ||
+    details?.request?.comment;
+  return String(text || "")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*[-•*]\s*/, "").trim())
+    .filter(Boolean);
+};
 
 const formatDate = (date) =>
   date
@@ -50,6 +131,11 @@ const SignOffListing = () => {
   const [showProviderCommentsCanvas, setShowProviderCommentsCanvas] = useState(false);
   const [showReviewCanvas, setShowReviewCanvas] = useState(false);
   const [providerComments, setProviderComments] = useState("");
+  // Which bulk button opened the "Sign-off" sheet ("Continue RTM" / "Discontinue RTM").
+  const [pendingDecision, setPendingDecision] = useState(null);
+  // Current sign-off for the patient under review (GET /patients/getpatientsignoffescalations/:id).
+  const [reviewDetails, setReviewDetails] = useState(null);
+  const [fetchSignoffEscalations] = useLazyGetPatientSignoffEscalationsQuery();
   const [selectedPatientForReview, setSelectedPatientForReview] = useState(null);
   // Date range from the Figma; defaults to the 1st of this month through today.
   const [dateRange, setDateRange] = useState(() => {
@@ -68,7 +154,6 @@ const SignOffListing = () => {
 
   const actorType = useSelector((state) => state?.user?.userType);
 
-  const [charCount, setCharCount] = useState(0);
   const MAX_CHAR_LIMIT = 150;
   const { refetchEscalationNotifications } = useNotifications();
 
@@ -77,7 +162,6 @@ const SignOffListing = () => {
     const value = e.target.value;
     if (value.length <= MAX_CHAR_LIMIT) {
       setProviderComments(value);
-      setCharCount(value.length);
     }
   };
   // Format selectedMonth to MM-YYYY format
@@ -129,7 +213,7 @@ const SignOffListing = () => {
   const signOffList = useSelector(state => state?.allPatients?.signOffPatients?.data);
 
   // eslint-disable-next-line no-unused-vars
-  const [updatePatientSignOff, { isSuccess: updatePatientSignOffSuccess, reset: resetUpdatePatientSignOff }] = useUpdatePatientSignOffMutation();
+  const [updatePatientSignOff, { isSuccess: updatePatientSignOffSuccess, isLoading: savingSignOff, reset: resetUpdatePatientSignOff }] = useUpdatePatientSignOffMutation();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -157,6 +241,8 @@ const SignOffListing = () => {
   useEffect(() => {
     if (updatePatientSignOffSuccess) {
       toast.success("Patient sign-off updated successfully!");
+      setSelectedRows([]);
+      setToggleCleared((v) => !v);
       refetch();
       refetchEscalationNotifications();
       resetUpdatePatientSignOff();
@@ -252,7 +338,7 @@ const SignOffListing = () => {
       sortable: true,
       cell: row => (
         <div className="d-flex align-items-center gap-3">
-          <span className="signoff-pain-value">{row.latestPainScore?.value}</span>
+          <span className="signoff-pain-value">{fmtPain(row.latestPainScore?.value)}</span>
           {row.painScoreComparison && (
             <div className="d-flex align-items-center gap-1">
               <img
@@ -298,12 +384,12 @@ const SignOffListing = () => {
       : []),
     {
       name: 'Coach Summary',
-      selector: row => row.latestEscalation ? row?.latestEscalation?.comment_to_provider : row?.latestCoachReport?.description,
+      selector: row => (row?.latestEscalation?.comment_to_provider || row?.latestEscalation?.coachSummary || row?.latestCoachReport?.description),
       grow: 4,
       wrap: true,
       cell: row => (
         <p className="signoff-summary mb-0">
-          {row.latestEscalation ? row?.latestEscalation?.comment_to_provider : row.latestCoachReport?.description}
+          {(row?.latestEscalation?.comment_to_provider || row?.latestEscalation?.coachSummary || row?.latestCoachReport?.description)}
         </p>
       )
     },
@@ -330,176 +416,123 @@ const SignOffListing = () => {
     setSelectedRows(state.selectedRows);
   }, []);
 
-  const getUniquePatients = (patients) => {
-    if (!patients || !patients.length) return [];
+  const apiMonth = formatMonthForAPI(selectedMonth);
 
-    const uniquePatientsMap = new Map();
-    patients.forEach(row => {
-      if (row && row._id && row.patientCoach?._id) {
-        uniquePatientsMap.set(row._id, {
-          patient_id: row._id,
-          requestedBy: row.patientCoach._id
-        });
-      }
-    });
+  // Original requester (coach) for a patient's current sign-off: from the list row if present,
+  // otherwise from GET /patients/getpatientsignoffescalations/:id?month=MM-YYYY.
+  const loadSignOffDetails = async (patientId) => {
+    try {
+      const res = await fetchSignoffEscalations({ patient_id: patientId, month: apiMonth, page: 1, limit: 20 }).unwrap();
+      return { request: pickSignOffRequest(res, apiMonth), escalation: pickEscalation(res) };
+    } catch {
+      return { request: null, escalation: null };
+    }
+  };
+  const resolveRequester = async (row, details) => {
+    const fromRow = originalRequesterId(row);
+    if (fromRow) return fromRow;
+    const d = details || (await loadSignOffDetails(row._id));
+    return idOf(d?.request?.requestedBy) || idOf(d?.escalation?.requestedBy) || idOf(d?.escalation?.escalatedBy);
+  };
 
-    return Array.from(uniquePatientsMap.values());
+  // Returns { patientIds, missing } where missing = names with no sign-off request to answer.
+  const getUniquePatients = async (patients) => {
+    const unique = new Map();
+    (patients || []).forEach((row) => row?._id && unique.set(row._id, row));
+    const resolved = await Promise.all(
+      Array.from(unique.values()).map(async (row) => ({ row, requestedBy: await resolveRequester(row) }))
+    );
+    return {
+      patientIds: resolved.filter((r) => r.requestedBy).map((r) => ({ patient_id: r.row._id, requestedBy: r.requestedBy })),
+      missing: resolved.filter((r) => !r.requestedBy).map((r) => r.row.name || "--"),
+    };
   };
 
   const handleContinueRTM = () => {
     if (selectedRows.length > 0) {
+      setPendingDecision("Continue RTM");
       setShowProviderCommentsCanvas(true);
     }
   };
 
   const handleDiscontinueRTM = () => {
     if (selectedRows.length > 0) {
+      setPendingDecision("Discontinue RTM");
       setShowProviderCommentsCanvas(true);
     }
   };
 
-  const handleSaveProviderComments = () => {
-    if (!selectedRows.length) {
-      return;
+  // POST /patients/bulk-comments (monthly RTM sign-off).
+  // requestedBy = original coach requester, actorId = this provider, providerDecision = chosen decision.
+  // Returns true on success; the sheet stays open with the comment on failure.
+  const submitSignOff = async ({ patientIds, missing = [] }, decision) => {
+    if (missing.length) {
+      toast.error(`No sign-off request for ${apiMonth} from a coach yet: ${missing.join(", ")}`);
+      return false;
     }
-
-    const uniquePatients = getUniquePatients(selectedRows);
-    if (!uniquePatients.length) {
-      return;
+    if (!patientIds.length) return false;
+    try {
+      await updatePatientSignOff({
+        patientIds,
+        requestedFrom: user?.id,
+        comment_to_coach: providerComments.trim(),
+        providerDecision: decision,
+        actorId: user?.id,
+        actorType: actorType,
+        userType: user?.userType,
+      }).unwrap();
+      return true; // success toast + refetch handled by the updatePatientSignOffSuccess effect
+    } catch (err) {
+      toast.error(err?.data?.message || err?.customMessage || "Could not save sign-off");
+      return false;
     }
-
-    const continuePayload = {
-      patientIds: uniquePatients,
-      requestedFrom: user?.id,
-      comment_to_coach: providerComments,
-      providerDecision: "Continue RTM",
-      actorId: user?.id,
-      actorType: actorType,
-      userType: user?.userType
-    };
-
-    updatePatientSignOff(continuePayload);
-    setShowProviderCommentsCanvas(false);
-    setProviderComments("");
   };
 
-  const handleDiscontinueProviderComments = () => {
-    if (!selectedRows.length) {
-      return;
+  // "Save" on the Sign-off sheet applies the decision of the button that opened it.
+  const handleSaveSignOff = async () => {
+    if (!pendingDecision || !selectedRows.length) return;
+    const ok = await submitSignOff(await getUniquePatients(selectedRows), pendingDecision);
+    if (ok) {
+      setShowProviderCommentsCanvas(false);
+      setProviderComments("");
+      setPendingDecision(null);
     }
-
-    const uniquePatients = getUniquePatients(selectedRows);
-    if (!uniquePatients.length) {
-      return;
-    }
-
-    const discontinuePayload = {
-      patientIds: uniquePatients,
-      requestedFrom: user?.id,
-      comment_to_coach: providerComments,
-      providerDecision: "Discontinue RTM",
-      actorId: user?.id,
-      actorType: actorType,
-      userType: user?.userType
-    };
-
-    updatePatientSignOff(discontinuePayload);
-    setShowProviderCommentsCanvas(false);
-    setProviderComments("");
   };
 
   const handleCancelProviderComments = () => {
     setShowProviderCommentsCanvas(false);
     setProviderComments("");
+    setPendingDecision(null);
   };
 
   const handleReviewClick = (patient) => {
     setSelectedPatientForReview(patient);
+    setReviewDetails(null);
     setShowReviewCanvas(true);
+    if (patient?._id) loadSignOffDetails(patient._id).then(setReviewDetails);
   };
 
   const handleCloseReviewCanvas = () => {
     setShowReviewCanvas(false);
     setSelectedPatientForReview(null);
+    setReviewDetails(null);
     setProviderComments("");
   };
 
-  const handleReviewContinueRTM = () => {
-    if (!selectedPatientForReview) {
-      return;
-    }
-
-    if (!selectedPatientForReview._id || !selectedPatientForReview.patientCoach?._id) {
-      return;
-    }
-
-    const continuePayload = {
-      patientIds: [{
-        patient_id: selectedPatientForReview._id,
-        requestedBy: selectedPatientForReview.patientCoach._id
-      }],
-      requestedFrom: user?.id,
-      comment_to_coach: providerComments,
-      providerDecision: "Continue RTM",
-      actorId: user?.id,
-      actorType: actorType,
-      userType: user?.userType
-    };
-
-    updatePatientSignOff(continuePayload);
-
-    // Close canvas and reset state
-    setShowReviewCanvas(false);
-    setSelectedPatientForReview(null);
-    setProviderComments("");
-  };
-
-  const handleReviewDiscontinueRTM = () => {
-    if (!selectedPatientForReview) {
-      return;
-    }
-
-    if (!selectedPatientForReview._id || !selectedPatientForReview.patientCoach?._id) {
-      return;
-    }
-
-    const discontinuePayload = {
-      patientIds: [{
-        patient_id: selectedPatientForReview._id,
-        requestedBy: selectedPatientForReview.patientCoach._id
-      }],
-      requestedFrom: user?.id,
-      comment_to_coach: providerComments,
-      providerDecision: "Discontinue RTM",
-      actorId: user?.id,
-      actorType: actorType,
-      userType: user?.userType
-    };
-
-    updatePatientSignOff(discontinuePayload);
-
-    // Close canvas and reset state
-    setShowReviewCanvas(false);
-    setSelectedPatientForReview(null);
-    setProviderComments("");
-  };
-
-  const contextActions = React.useMemo(() => {
-    const handleDelete = () => {
-      if (window.confirm(`Are you sure you want to delete:\r ${selectedRows.map(r => r.name)}?`)) {
-        setToggleCleared(!toggleCleared);
-      }
-    };
-    return (
-      <button
-        key="delete"
-        onClick={handleDelete}
-        className="btn btn-danger"
-      >
-        Delete
-      </button>
+  const handleReviewDecision = async (decision) => {
+    const p = selectedPatientForReview;
+    if (!p?._id) return;
+    const requestedBy = await resolveRequester(p, reviewDetails);
+    const ok = await submitSignOff(
+      requestedBy
+        ? { patientIds: [{ patient_id: p._id, requestedBy }] }
+        : { patientIds: [], missing: [p.name || "--"] },
+      decision
     );
-  }, [selectedRows, toggleCleared]);
+    if (ok) handleCloseReviewCanvas();
+  };
+  const handleReviewContinueRTM = () => handleReviewDecision("Continue RTM");
+  const handleReviewDiscontinueRTM = () => handleReviewDecision("Discontinue RTM");
 
   const maxMonth = new Date(); // Allow current month to be selectable
 
@@ -573,7 +606,7 @@ const SignOffListing = () => {
           clearSelectedRows={toggleCleared}
           customStyles={customStyles}
           conditionalRowStyles={conditionalRowStyles}
-          contextActions={user?.userType === "provider" ? contextActions : undefined}
+          noContextMenu
           highlightOnHover
           responsive
         />
@@ -590,7 +623,7 @@ const SignOffListing = () => {
 
       <div className="d-flex justify-content-end gap-3 mt-4">
         <button
-          className="btn-bg-orange-color signoff-btn"
+          className="signoff-btn signoff-btn-discontinue"
           disabled={selectedRows.length === 0}
           onClick={handleDiscontinueRTM}
         >
@@ -607,187 +640,126 @@ const SignOffListing = () => {
 
 
 
-      {/* Provider Comments Canvas */}
+      {/* Figma "Sign-off" sheet (bulk Continue / Discontinue RTM) */}
       <COffcanvas
-        className="ps-3 pe-3 pb-2 offcanvas_add_user_auto"
-        backdrop='static'
+        className="signoff-sheet"
+        backdrop="static"
         placement="bottom"
         visible={showProviderCommentsCanvas}
         onHide={handleCancelProviderComments}
       >
-        <COffcanvasHeader>
-          <COffcanvasTitle className="pt-4">
-            Provider Comments
-          </COffcanvasTitle>
-          <CCloseButton
-            className="text-reset modal-close-cross"
-            onClick={handleCancelProviderComments}
+        <SheetHeader title="Sign-off" onClose={handleCancelProviderComments} />
+        <COffcanvasBody className="signoff-sheet-body">
+          <label className="signoff-field-label">Provider Comments</label>
+          <textarea
+            className="signoff-textarea"
+            rows={3}
+            placeholder="Enter comments here"
+            value={providerComments}
+            onChange={handleProviderCommentsChange}
+            maxLength={MAX_CHAR_LIMIT}
           />
-        </COffcanvasHeader>
-
-        <COffcanvasBody>
-          <div className="mb-3">
-            <textarea
-              className="form-control"
-              rows="5"
-              placeholder="Enter comments here"
-              value={providerComments}
-              onChange={handleProviderCommentsChange}
-              style={{ border: "2px solid #D9D9D9" }}
-              maxLength={MAX_CHAR_LIMIT}
-            />
-            <div className="text-end mt-1">
-              <small className={charCount === MAX_CHAR_LIMIT ? "text-danger" : "text-muted"}>
-                {charCount}/{MAX_CHAR_LIMIT} characters
-              </small>
-            </div>
-
-          </div>
-
-          <div className="row pt-4">
-            <div className="col-md-12 text-end">
-              <button
-                className="btn-bg-orange-color me-2"
-                onClick={handleDiscontinueProviderComments}
-
-              >
-                Discontinue RTM
-              </button>
-              <button
-                className="btn-bg-green-color"
-                onClick={handleSaveProviderComments}
-
-              >
-                Continue RTM
-              </button>
-            </div>
+          <div className="signoff-sheet-actions">
+            <button type="button" className="signoff-btn signoff-btn-cancel" onClick={handleCancelProviderComments}>
+              Cancel
+            </button>
+            <button type="button" className="signoff-btn signoff-btn-continue" onClick={handleSaveSignOff} disabled={savingSignOff}>
+              {savingSignOff && <span className="spinner-border spinner-border-sm me-2" />}
+              Save
+            </button>
           </div>
         </COffcanvasBody>
       </COffcanvas>
 
-
-      {/* Review Canvas */}
+      {/* Figma "Escalation Case Review - Sign-off" sheet */}
       <COffcanvas
-        className="ps-3 pe-3 pb-2 offcanvas_add_user_auto"
-        backdrop='static'
+        className="signoff-sheet"
+        backdrop="static"
         placement="bottom"
         visible={showReviewCanvas}
         onHide={handleCloseReviewCanvas}
       >
-        <COffcanvasHeader>
-          <COffcanvasTitle className="pt-4">
-            Escalation Case Review
-          </COffcanvasTitle>
-          <CCloseButton
-            className="text-reset modal-close-cross"
-            onClick={handleCloseReviewCanvas}
-          />
-        </COffcanvasHeader>
-
-        <COffcanvasBody>
+        <SheetHeader title="Escalation Case Review - Sign-off" onClose={handleCloseReviewCanvas} />
+        <COffcanvasBody className="signoff-sheet-body">
           {selectedPatientForReview && (
             <>
-              <div className="row escaltion-summary">
-                <div className="col-md-4">
-                  <label className="form-label">Patient Name</label>
+              <div className="signoff-review-strip">
+                <div>
+                  <div className="signoff-strip-label">Patient Name</div>
                   <div className="d-flex align-items-center gap-2">
-                    <span>{selectedPatientForReview.name}</span>
-                    {selectedPatientForReview?.latestEscalation?.status === "In Review" && <img src={flag} alt="flag" width="16" height="16" />}
-                  </div>
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label">Pain Trend</label>
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="fs-14 fw-semibold">{selectedPatientForReview.latestPainScore?.value}</span>
-                    {selectedPatientForReview.painScoreComparison && (
-                      <div className="d-flex align-items-center gap-1">
-                        <img
-                          src={selectedPatientForReview.painScoreComparison.trend === "up" ? statsUp : statsDown}
-                          alt="trend"
-                          height={14}
-                          width={21}
-                        />
-                        <span className={selectedPatientForReview.painScoreComparison.trend === "up" ? "text-success" : "text-danger"}>
-                          {selectedPatientForReview.painScoreComparison.percentage}%
-                        </span>
-                      </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#A7A7A7" aria-hidden="true">
+                      <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.42 0-8 2.24-8 5v3h16v-3c0-2.76-3.58-5-8-5z" />
+                    </svg>
+                    <span className="signoff-strip-name">{selectedPatientForReview.name || "--"}</span>
+                    {selectedPatientForReview?.latestEscalation?.status === "In Review" && (
+                      <img src={flag} alt="flag" width="14" height="16" />
                     )}
                   </div>
                 </div>
-                <div className="col-md-4">
-                  <label className="form-label">Engagement</label>
-                  <div>
-                    Engagement
+                <div>
+                  <div className="signoff-strip-label">Pain Trend</div>
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="signoff-strip-pain">{fmtPain(selectedPatientForReview.latestPainScore?.value) ?? "--"}</span>
+                    {selectedPatientForReview.painScoreComparison && (
+                      <span className="d-flex align-items-center gap-1">
+                        <img
+                          src={selectedPatientForReview.painScoreComparison.trend === "up" ? statsUp : statsDown}
+                          alt="trend"
+                          height={9}
+                          width={13}
+                        />
+                        <span className={`signoff-trend ${selectedPatientForReview.painScoreComparison.trend === "up" ? "up" : "down"}`}>
+                          {selectedPatientForReview.painScoreComparison.percentage}%
+                        </span>
+                      </span>
+                    )}
                   </div>
+                </div>
+                <div>
+                  <div className="signoff-strip-label">Engagement</div>
+                  <span
+                    className="signoff-strip-engagement"
+                    style={{ color: ENGAGEMENT_COLORS[selectedPatientForReview?.engagement] || "#6E7191" }}
+                  >
+                    {selectedPatientForReview?.engagement || "--"}
+                  </span>
                 </div>
               </div>
 
-              <div className="row my-4">
-                <div className="col-md-6">
-                  <label className="form-label">Coach Summary</label>
-                  <div
-                    className="rounded p-3"
-                    style={{
-                      minHeight: "140px",
-                      maxHeight: "200px",
-                      backgroundColor: "#f8f9fa",
-                      border: "2px solid #D9D9D9",
-                      overflowY: "auto",
-                      whiteSpace: "pre-wrap",
-                      wordWrap: "break-word",
-                    }}
-                  >
-                    <p className="text-secondary mb-0">
-                      {selectedPatientForReview?.latestEscalation
-                        ? selectedPatientForReview.latestEscalation.comment_to_provider
-                        : selectedPatientForReview?.latestCoachReport?.report_name || "No summary available"}
-                    </p>
+              <div className="signoff-review-grid">
+                <div>
+                  <label className="signoff-field-label">Coach Summary</label>
+                  <div className="signoff-summary-box">
+                    {summaryLines(selectedPatientForReview, reviewDetails).length ? (
+                      <ul>
+                        {summaryLines(selectedPatientForReview, reviewDetails).map((line, i) => (
+                          <li key={i}>{line}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "--"
+                    )}
                   </div>
                 </div>
-
-                <div className="col-md-6">
-                  <label className="form-label">Provider Comments</label>
+                <div>
+                  <label className="signoff-field-label">Doctor Comments</label>
                   <textarea
-                    className="form-control"
-                    rows="5"
+                    className="signoff-textarea signoff-textarea-tall"
                     placeholder="Enter your comments here"
                     value={providerComments}
                     onChange={handleProviderCommentsChange}
-                    style={{
-                      border: "2px solid #D9D9D9",
-                      resize: "vertical",
-                      maxHeight: "200px",
-                      overflowY: "auto",
-                      wordWrap: "break-word",
-                    }}
                     maxLength={MAX_CHAR_LIMIT}
                   />
-                  <div className="text-end mt-1">
-                    <small className={charCount === MAX_CHAR_LIMIT ? "text-danger" : "text-muted"}>
-                      {charCount}/{MAX_CHAR_LIMIT} characters
-                    </small>
-                  </div>
                 </div>
               </div>
 
-
-              <div className="row">
-                <div className="col-md-12 text-end">
-                  <button
-                    className="btn-bg-orange-color me-2"
-                    onClick={handleReviewDiscontinueRTM}
-
-                  >
-                    Discontinue RTM
-                  </button>
-                  <button
-                    className="btn-bg-green-color"
-                    onClick={handleReviewContinueRTM}
-
-                  >
-                    Continue RTM
-                  </button>
-                </div>
+              <div className="signoff-sheet-actions">
+                <button type="button" className="signoff-btn signoff-btn-discontinue" onClick={handleReviewDiscontinueRTM} disabled={savingSignOff}>
+                  Discontinue RTM
+                </button>
+                <button type="button" className="signoff-btn signoff-btn-continue" onClick={handleReviewContinueRTM} disabled={savingSignOff}>
+                  Continue RTM
+                </button>
               </div>
             </>
           )}

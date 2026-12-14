@@ -1,9 +1,3 @@
-import { CSpinner } from "@coreui/react";
+import { TableSkeleton } from "../Skeletons/Skeletons";
 
- export const progressComponent = () => {
-    return (
-        <div className="d-flex justify-content-center mt-2 mb-2" color="light">
-            <CSpinner />
-        </div>
-    );
-};
+export const progressComponent = (columns = 5) => <TableSkeleton columns={columns} />;

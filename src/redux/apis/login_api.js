@@ -8,6 +8,8 @@ export const loginSlice = createApi({
   baseQuery: fetchBaseQuery({
     baseUrl: base_url,
     prepareHeaders: (headers) => {
+      // ngrok free plan: skip its HTML "browser warning" page so the API returns JSON.
+      headers.set('ngrok-skip-browser-warning', 'true');
       const token = localStorage.getItem('access_token');
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);

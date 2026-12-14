@@ -8,6 +8,32 @@ export const patientSlice = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: ['Patients'],
   endpoints: (builder) => ({
+    // Migraine App monitoring cards: { monitoring: { <key>: { value, previous_value, change_percent, source } } }
+    getMigraineMonitoring: builder.query({
+      query: (patientId) => `/provider/patients/${patientId}/migraine/monitoring`,
+      providesTags: ['Patients'],
+    }),
+    // "Migraine days" card for another period: same endpoint with ?period=last_month | last_3_months.
+    // The backend echoes monitoring.migraine_days.period so we know it honoured the period.
+    getMigraineDaysByPeriod: builder.query({
+      query: ({ patientId, period }) => `/provider/patients/${patientId}/migraine/monitoring?period=${period}`,
+      providesTags: ['Patients'],
+    }),
+    // Monitoring History check-ins (patientData.monitoring_history.check_ins.data[]).
+    updateCheckIn: builder.mutation({
+      query: ({ patientId, checkInId, payload }) => ({
+        url: `/provider/patients/${patientId}/check-ins/${checkInId}`,
+        method: 'PUT',
+        body: payload,
+      }),
+    }),
+    deleteCheckIn: builder.mutation({
+      query: ({ patientId, checkInId, payload }) => ({
+        url: `/provider/patients/${patientId}/check-ins/${checkInId}`,
+        method: 'DELETE',
+        body: payload,
+      }),
+    }),
     getAllPatient: builder.query({
       query: ({ filterText, filter, coachId, providerId, clinic_id, page, rowsPerPage, currentTab, sortField, sortDirection }) => {
         const params = new URLSearchParams();
@@ -20,6 +46,7 @@ export const patientSlice = createApi({
         if (filter?.provider) params.append("providerName", filter?.provider);
         if (filter?.diagnosis) params.append("diagnosis", filter?.diagnosis);
         if (filter?.insurance) params.append("insurance", filter?.insurance);
+        if (filter?.product) params.append("product", filter?.product);
         if (coachId) params.append('coachObjectId', coachId);
         if (providerId) params.append('providerObjectId', providerId);
         if (clinic_id) params.append('clinic_id', clinic_id);
@@ -63,6 +90,8 @@ export const patientSlice = createApi({
         }
       },
       providesTags: ['Patients'],
+      // Keep the list cached while the user opens a patient and comes back.
+      keepUnusedDataFor: 600,
     }),
     assignCoachProviderToPatient: builder.mutation({
       query: ({ payload, patientId }) => ({
@@ -320,4 +349,4 @@ export const patientSlice = createApi({
   }),
 });
 
-export const { useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;
+export const { useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;

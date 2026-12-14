@@ -20,7 +20,7 @@ import {
 import AppHeaderDropdown from "./header/AppHeaderDropdown";
 import { useSelector } from "react-redux";
 import { base_url } from "../global/global";
-import { getUserAvatarUrl } from "../utils/avatar";
+import { getUserAvatarUrl, resolveAvatar, onAvatarError } from "../utils/avatar";
 import SignOffButton from "../views/pages/provider/SignOffButton";
 import { useNotifications } from "../Components/header/Notifications";
 import { formatDate } from "../utils/dateUtils";
@@ -65,7 +65,7 @@ const AppHeader = () => {
 
     markMessageChatAsRead(message.chatId);
     const patientId = message.chatRoom?.patientId;
-    const senderProfileImage = `${base_url}${message.sender?.profile_img}`;
+    const senderProfileImage = resolveAvatar(base_url, message.sender?.profile_img);
     if (userType === 'provider') {
       navigate('/messages', { state: { chatId: message.chatId, patientId: patientId, senderProfileImage } });
     } else if (userType === 'coach') {
@@ -294,7 +294,8 @@ const AppHeader = () => {
                                 console.error('Failed to mark system notification as read:', err);
                               }
                               // Navigate based on notification type or related entity
-                              if (isBillingNotification && notification.relatedEntityId) {
+                              // Billing Reports exists for Clinic Admin only.
+                              if (isBillingNotification && notification.relatedEntityId && userType === 'clinic admin') {
                                 // Navigate to billing status page with billing_id
                                 navigate('/updateBilledStatus');
                               } else if (notification.type === 'patient_registered' && notification.relatedEntityId) {
@@ -419,7 +420,8 @@ const AppHeader = () => {
                             </div>
                           </CDropdownItem>
                         ))}
-                        {escalationList?.map((item) => (
+                        {/* Escalations are provider / clinic-admin items (they open /sign-off) */}
+                        {(userType === 'provider' || userType === 'clinic admin') && escalationList?.map((item) => (
                           <CDropdownItem
                             key={item.escalationId || item._id}
                             className="notification-item"
@@ -482,7 +484,8 @@ const AppHeader = () => {
                                 {/* Sender Profile Image */}
                                 <div style={{ flexShrink: 0 }}>
                                   <img
-                                    src={`${base_url}${message.sender?.profile_img}`}
+                                    src={resolveAvatar(base_url, message.sender?.profile_img)}
+                                    onError={onAvatarError}
                                     alt="Sender"
                                     style={{
                                       width: '40px',
@@ -558,7 +561,7 @@ const AppHeader = () => {
             </CNavItem>
           </CHeaderNav>
 
-          <CAvatar src={avatarURL} size="md" />
+          <CAvatar src={avatarURL || resolveAvatar()} size="md" onError={onAvatarError} />
           <div className="rv-info">
             <div className="col-md-12 col-sm-12">
               <strong className="rv-drp">
@@ -566,8 +569,8 @@ const AppHeader = () => {
                   userName?.userType === "clinic admin"
                     ? userName?.userName
                     : userName?.userType === "provider"
-                      ? `${userName?.md_type ? userName.md_type + "." : ""} ${userName?.last_name || ""} ${userName?.middle_name?.charAt(0)?.toUpperCase() || ""} ${userName?.first_name || ""}`
-                      : `${userName?.last_name || ""} ${userName?.middle_name?.charAt(0)?.toUpperCase() || ""} ${userName?.first_name || ""}`
+                      ? [userName?.md_type ? `${userName.md_type}.` : "", userName?.first_name, userName?.last_name].filter(Boolean).join(" ")
+                      : [userName?.first_name, userName?.last_name].filter(Boolean).join(" ")
                 }
               </strong>
             </div>

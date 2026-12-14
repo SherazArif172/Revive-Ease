@@ -10,6 +10,7 @@ import FilterIcon from "../../../../assets/icons/figma/filter.svg";
 import SortIcon from "../../../../assets/icons/figma/sort.svg";
 import YoutubeIcon from "../../../../assets/icons/figma/youtube.svg";
 import "./AdminDashboard.scss";
+import { BlockSkeleton, TextSkeleton } from "../../../../Components/Skeletons/Skeletons";
 
 const EMPTY_FILTER = { clinic_id: "", coachName: "", diagnosis: "" };
 
@@ -58,7 +59,7 @@ const DashboardTable = ({ columns, rows, loading }) => {
       </div>
       <div className="ad-table-body">
         {loading ? (
-          <div className="ad-empty">Loading...</div>
+          <BlockSkeleton lines={4} />
         ) : sorted.length === 0 ? (
           <div className="ad-empty">No Data Found</div>
         ) : (
@@ -213,7 +214,7 @@ const AdminDashboard = () => {
           <p className="ad-title">Most Watched Video (Top 5)</p>
           <div className="ad-card-grid">
             {cptLoading ? (
-              <span className="ad-loading">Loading...</span>
+              <TextSkeleton width={60} />
             ) : videos.length ? (
               videos.map((v, i) => (
                 <StatCard key={v._id || i} variant="video" icon={YoutubeIcon} label={v.title} value={v.watchCount} />

@@ -4,6 +4,7 @@ import { State, City } from "country-state-city";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { useAddClinicUserMutation } from "../../../../redux/apis/clinic_api";
+
 import {
   usAutomaticCalidation,
   validateEmail,
@@ -65,9 +66,13 @@ const Label = ({ text, required }) => (
   </p>
 );
 
-const AddPatient = ({ visible, setVisible, refetch }) => {
+const AddPatient = ({ visible, setVisible, refetch, onAdded }) => {
   const actorId = useSelector((state) => state?.user?.id);
   const actorType = useSelector((state) => state?.user?.userType);
+  // Clinic of the logged-in provider / clinic admin (e.g. "F7DG"). Read fresh on every
+  // submit so the new patient is always created under the creator's clinic.
+  const profileData = useSelector((state) => state?.user?.profileData);
+  const loginUserData = useSelector((state) => state?.user?.userData);
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [addPatient, { isLoading }] = useAddClinicUserMutation();
@@ -100,6 +105,12 @@ const AddPatient = ({ visible, setVisible, refetch }) => {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
+    const clinicId = profileData?.clinic_id || loginUserData?.clinic_id;
+    if (actorType !== "admin" && actorType !== "sub admin" && !clinicId) {
+      toast.error("Clinic ID not found for your account. Please log in again.");
+      return;
+    }
+
     try {
       const res = await addPatient({
         first_name: form.firstName.trim(),
@@ -114,11 +125,14 @@ const AddPatient = ({ visible, setVisible, refetch }) => {
         state: form.state,
         zip_code: form.zipCode,
         userType: "patient",
+        ...(clinicId ? { clinic_id: clinicId } : {}),
         actorId,
         actorType,
       }).unwrap();
-      toast.success(res?.message && res.message !== "Done (mock)" ? res.message : "Patient added successfully!");
+
+      toast.success(res?.message || "Patient added successfully!");
       refetch?.();
+      onAdded?.(res);
       setVisible(false);
     } catch (err) {
       toast.error(err?.data?.message || "Unable to add patient");

@@ -1,5 +1,5 @@
 import React from "react";
-import DataTable from "react-data-table-component";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import { useSelector } from "react-redux";
 // import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import Sorticon from "../../../../assets/icons/sort.png";

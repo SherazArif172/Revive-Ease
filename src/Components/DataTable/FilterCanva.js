@@ -53,7 +53,8 @@ const FilterCanvas = ({
   handleClear,
   currentTab,
   onclose,
-  clinic_id
+  clinic_id,
+  showProduct = false, // "Select Product" filter: Provider and Coach patient lists only (per Figma)
 }) => {
 
   const coachList = useSelector((state) => state?.allCoach?.coach);
@@ -170,6 +171,21 @@ const FilterCanvas = ({
                   <option value="Other / Self-Pay">Other / Self-Pay</option>
                 </select>
               </div>
+              {/* Product Field (Dropdown) */}
+              {showProduct ? (
+                <div className="form-group has-search-right mt-2">
+                  <select
+                    className="form-select form-control-input"
+                    name="product"
+                    value={tempFilter?.product || ""}
+                    onChange={handleInputChange}
+                  >
+                    <option value="">Select Product</option>
+                    <option value="Pain App">Pain App</option>
+                    <option value="Migraine App">Migraine App</option>
+                  </select>
+                </div>
+              ) : null}
             </div>
             <div className="mt-4">
               <p className="title-register mb-2 ">Registration Date</p>

@@ -24,7 +24,13 @@ const Login = () => {
   const [errClass, setErrClass] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const speficiedRole = ["admin", "sub admin", "coach", "provider", "clinic admin"];
-  const [login, { data: loginData, isSuccess: loginSuccess }] = useLoginMutation();
+  const [login, { data: loginData, isSuccess: loginSuccess, isError: loginError, isLoading: loginLoading }] = useLoginMutation();
+  // Loader on the Login button: on from the click (incl. FCM token wait) until the API answers.
+  const [submitting, setSubmitting] = useState(false);
+  const isLoggingIn = submitting || loginLoading;
+  useEffect(() => {
+    if (loginError || loginSuccess) setSubmitting(false);
+  }, [loginError, loginSuccess]);
   const userType = loginData?.data?.user?.userType;
   const userData = loginData?.data?.user;
 
@@ -67,17 +73,13 @@ const Login = () => {
       const user = loginData?.data?.user;
       const userType = user?.userType;
       const fcmToken = user?.fcmToken;
-      const firstLogin = user?.firstLogin; 
       const existingUser = speficiedRole.includes(userType);
       localStorage.setItem("token", userToken);
       localStorage.setItem("fcmToken", fcmToken);
 
-      if (firstLogin && (user?.userType === "coach" || user?.userType === "provider")) {
-        navigate("/change-password" , {         
-            state: { userId: user?._id },
-        }); 
-        return; 
-      }
+      // No forced redirect to /change-password: the backend returns firstLogin: true
+      // on every login (it never clears it), so it can't tell a real first login.
+      // Every role lands on its dashboard; passwords can be changed from the profile.
 
       if (userToken && userType && existingUser) {
         switch (userType) {
@@ -149,6 +151,9 @@ const Login = () => {
       return;
     }
 
+    if (isLoggingIn) return; // ignore double clicks
+    setSubmitting(true);
+
     // Handle remember me for credentials pre-fill (before login attempt)
     if (rememberMe) {
       setRememberMeCredentials(email, password);
@@ -173,7 +178,9 @@ const Login = () => {
       screenType: "web",
       fcmToken: fcmToken || null,
     };
-    login(payload);
+    login(payload)
+      .unwrap()
+      .catch(() => setSubmitting(false));
   };
 
   const handleResetPassword = () => {
@@ -306,9 +313,15 @@ const Login = () => {
             <div className="d-grid">
               <button
                 onClick={handleSubmit}
-                className="rg-btn-dark roboto mt-4"
+                className="rg-btn-dark roboto mt-4 d-flex align-items-center justify-content-center gap-2"
+                disabled={isLoggingIn}
+                aria-busy={isLoggingIn}
+                style={isLoggingIn ? { opacity: 0.85, cursor: "not-allowed" } : undefined}
               >
-                Login
+                {isLoggingIn && (
+                  <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                )}
+                {isLoggingIn ? "Logging in..." : "Login"}
               </button>
             </div>
           </div>

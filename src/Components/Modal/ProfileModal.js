@@ -20,6 +20,12 @@ const EyeIcon = ({ open }) => (
   </svg>
 );
 
+// Titles are sent as "mr" / "mrs" / "ms"; older records may hold "Mr.", "Mrs." etc.
+const normalizeTitle = (t) => {
+  const v = String(t || "").toLowerCase().replace(/\./g, "").trim();
+  return ["mr", "mrs", "ms"].includes(v) ? v : "";
+};
+
 const ProfileModal = ({
   avatarURL,
   setAvatarURL,
@@ -272,36 +278,38 @@ const ProfileModal = ({
             return;
           }
         }
-        const formDatas = new FormData();
+        // Profile update payload:
+        // { title, first_name, last_name, password, confirm_password, actorId, actorType }
+        // password / confirm_password are only sent when the user typed a new password.
+        const profilePayload = {
+          title: normalizeTitle(formData?.title),
+          first_name: formData?.first_name || "",
+          last_name: formData?.last_name || "",
+          ...(formData?.password
+            ? {
+                password: formData.password,
+                confirm_password: formData.confirmPassword,
+              }
+            : {}),
+          actorId: id,
+          actorType: userType,
+        };
 
-        formDatas.append("title", formData?.title || "");
-        formDatas.append("md_type", formData?.md_type || "");
+        const newImage =
+          typeof formData?.avatarURL === "string" &&
+          formData.avatarURL.startsWith("data:image")
+            ? dataURLtoBlob(formData.avatarURL)
+            : null;
 
-        formDatas.append("password", formData?.password || "");
-        formDatas.append("email", formData?.email || "");
-        formDatas.append("first_name", formData?.first_name || "");
-        formDatas.append("last_name", formData?.last_name || "");
-        formDatas.append("middle_name", formData?.middle_name || "");
-        formDatas.append("actorType", userType);
-        formDatas.append("actorId", id);
-
-        if (formData?.avatarURL) {
-          if (
-            typeof formData.avatarURL === "string" &&
-            formData.avatarURL.startsWith("data:image")
-          ) {
-            const blob = dataURLtoBlob(formData.avatarURL);
-            if (blob) {
-              const fileExtension = getFileExtension(blob?.type);
-              formDatas.append("profile_img", blob, `profile.${fileExtension}`);
-            } else {
-              console.error("Failed to convert avatarURL to Blob.");
-            }
-          } else {
-            console.error("Invalid avatarURL format:", formData.avatarURL);
-          }
+        if (newImage) {
+          // A new photo needs multipart; send the same fields plus profile_img.
+          const formDatas = new FormData();
+          Object.entries(profilePayload).forEach(([k, v]) => formDatas.append(k, v));
+          formDatas.append("profile_img", newImage, `profile.${getFileExtension(newImage?.type)}`);
+          updateRole({ id, payload: formDatas });
+        } else {
+          updateRole({ id, payload: profilePayload });
         }
-        updateRole({ id, payload: formDatas });
       }
     } else {
       if (handleValidationUsername()) {
@@ -469,10 +477,11 @@ const ProfileModal = ({
                 <div className="pp-row pp-row-names">
                   <div className="pp-field pp-field-title">
                     <label className="pp-label">Title <span>*</span></label>
-                    <select className="form-select pp-input" name="title" value={formData?.title || "Mr."} onChange={handleChange}>
-                      <option value="Mr.">Mr.</option>
-                      <option value="Mrs.">Mrs.</option>
-                      <option value="Ms.">Ms.</option>
+                    <select className="form-select pp-input" name="title" value={normalizeTitle(formData?.title)} onChange={handleChange}>
+                      <option value="" disabled>Select</option>
+                      <option value="mr">Mr.</option>
+                      <option value="mrs">Mrs.</option>
+                      <option value="ms">Ms.</option>
                     </select>
                   </div>
                   <div className="pp-field">

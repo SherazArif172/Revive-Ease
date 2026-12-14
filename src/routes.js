@@ -42,8 +42,7 @@ const adminRoutes = [
   { path: "/task-details", name: "Task Details", element: TaskDetails },
   { path: "/admin/patient-detail", name: "Coach Patient Detail", element: CoachPatientDetail },
   { path: "/audit-log", name: "Audit Logs", element: AuditLog },
-  { path: "/updateBilledStatus", name: "Update Billed Status", element: UpdatedBilledStatuses },
-  { path: "/bill-status", name: "Update Billed Status", element: BilledStatus },
+  // Billing Reports (/updateBilledStatus, /bill-status) belong to Clinic Admin, not Admin (per Figma).
 ];
 
 // Sub Admin Routes (same as admin but without billing)

@@ -1,6 +1,6 @@
 import React from "react";
 
-import DataTable from "react-data-table-component";
+import DataTable from "../../../Components/DataTable/DataTable";
 import ApproveModal from "../../../Components/Modal/ApproveModal";
 import AssignModal from "../../../Components/Modal/AssignModal";
 import DeleteModal from "../../../Components/Modal/DeleteModal";
