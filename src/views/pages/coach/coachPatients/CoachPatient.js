@@ -17,6 +17,7 @@ import Sorticon from "../../../../assets/icons/sort.png";
 import { columnsClinicDetailAdmin } from "../../../../Components/DataTable/commonColumn";
 import { customStylesCoachPatients } from "../../../../Components/DataTable/CustomStyle";
 import FilterCanvas from "../../../../Components/DataTable/FilterCanva";
+import { matchesInsuranceProduct } from "../../../../utils/patientFilter";
 import { useGetAllPatientQuery } from "../../../../redux/apis/allPatient_api";
 import { useCreateSessionMutation } from "../../../../redux/apis/billing_api";
 import { useUpdateRoleMutation } from "../../../../redux/apis/role_api";
@@ -143,8 +144,8 @@ const CoachPatient = () => {
   }, [sendQuestionarySuccess]);
 
   const getAllPatients = useMemo(() => {
-    return allPatientsData?.approved?.data || [];
-  }, [allPatientsData]);
+    return (allPatientsData?.approved?.data || []).filter((row) => matchesInsuranceProduct(row, filter));
+  }, [allPatientsData, filter]);
   const getFilteredData = useMemo(() => {
     if (activeTab === "My Patients") {
       return getAllPatients.filter(patient => !patient.iswatchlisted);

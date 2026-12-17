@@ -14,6 +14,7 @@ import { toast } from "react-toastify";
 import { useSelector } from "react-redux";
 import customStyles, { customStylesProvider } from "../../../Components/DataTable/CustomStyle";
 import { columnsApproved } from "../../../Components/DataTable/commonColumn";
+import { matchesInsuranceProduct } from "../../../utils/patientFilter";
 import FilterCanvas from "../../../Components/DataTable/FilterCanva";
 import { useGetCoachAlerLogQuery } from "../../../redux/apis/patient_coach_api";
 import { formatDate } from "../../../utils/dateUtils";
@@ -33,12 +34,24 @@ import { TabContext, TabList } from "@mui/lab";
 import { Box, Tab } from "@mui/material";
 import AddPatient from "../admin/patients/AddPatient";
 import AddIcon from "../../../assets/icons/plus.png";
+import { CCloseButton, COffcanvas, COffcanvasBody, COffcanvasHeader, COffcanvasTitle } from "@coreui/react";
 
+
+// Patient name for a coach alert; falls back to the coach's name if patient isn't populated.
+const alertPatientName = (msg) => {
+  const p = msg?.patient_id;
+  if (p && typeof p === "object" && (p.first_name || p.last_name)) {
+    return `${p.first_name || ""} ${p.last_name || ""}`.trim();
+  }
+  const c = msg?.coach_id;
+  return `${c?.first_name || ""} ${c?.last_name || ""}`.trim() || "-";
+};
 
 const MyPatients = () => {
 
   const [currentTab, setCurrentTab] = useState("Approved");
   const [addPatientModal, setAddPatientModal] = useState(false);
+  const [selectedAlert, setSelectedAlert] = useState(null);
   const patientsFromStore = useSelector((state) => state?.allPatients?.patients);
   const alertMessage = useSelector((state) => state?.allCoach?.alertLog?.alertData);
   const coachList = useSelector((state) => state?.allCoach?.coach);
@@ -127,8 +140,12 @@ const MyPatients = () => {
     refetchOnMountOrArgChange: false
   });
   const patientsSource = data || patientsFromStore;
-  const getPatientList =
+  const rawPatientList =
     currentTab === "Approved" ? patientsSource?.approved : patientsSource?.pending;
+  const getPatientList = rawPatientList && {
+    ...rawPatientList,
+    data: (rawPatientList?.data || []).filter((row) => matchesInsuranceProduct(row, filter)),
+  };
 
   const [approvePendingPatient] = useApprovePendingPatientMutation();
   const [assignCoachProviderToPatient, { isSuccess: isSuccessAssign }] = useAssignCoachProviderToPatientMutation();
@@ -294,6 +311,7 @@ const MyPatients = () => {
 
   const handleApplyFilter = () => {
     setFilter(tempFilter);
+    setPagination((prev) => ({ ...prev, currentPage: 1 }));
   };
   const handleDiagnosisModal = (row) => {
     setSelectedRowId(row);
@@ -485,7 +503,10 @@ const MyPatients = () => {
                   <div key={index} className="col-12 col-sm-6 col-md-4 mb-3">
                     <div
                       className="border-2 h-100 coach-messages"
+                      role="button"
+                      onClick={() => setSelectedAlert(msg)}
                       style={{
+                        cursor: "pointer",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         borderRadius: "8px",
@@ -496,9 +517,7 @@ const MyPatients = () => {
                         <div className="outcome-card-header-cancat-orange"></div>
                         <div className="main-outcome-div">
                           <strong style={{ color: "#007E9E" }}>
-                            {`${msg?.coach_id?.last_name || "-"} 
-                      ${msg?.coach_id?.middle_name ? msg.coach_id.middle_name.charAt(0).toUpperCase() : ""} 
-                      ${msg?.coach_id?.first_name || ""}`}
+                            {alertPatientName(msg)}
                           </strong>
                           <small>
                             {formatDate(msg?.createdAt, "MM/dd/yyyy hh:mm a")}
@@ -518,6 +537,41 @@ const MyPatients = () => {
           </AccordionDetails>
         </Accordion>
       </div>
+
+      {/* Coach Alert detail: bottom sheet (Figma: "Coach Alert_ Jon Smith") */}
+      <COffcanvas
+        className="ps-3 pe-3 pb-2 offcanvas_add_user_auto"
+        placement="bottom"
+        visible={!!selectedAlert}
+        onHide={() => setSelectedAlert(null)}
+      >
+        <div className="d-flex justify-content-center pt-3">
+          <span
+            aria-hidden="true"
+            style={{ width: 64, height: 8, borderRadius: 8, backgroundColor: "#D6D8E7" }}
+          />
+        </div>
+        <COffcanvasHeader className="pb-2">
+          <COffcanvasTitle className="text-black fw-semibold">Coach Alert</COffcanvasTitle>
+          <CCloseButton className="text-reset modal-close-cross" onClick={() => setSelectedAlert(null)} />
+        </COffcanvasHeader>
+        <COffcanvasBody className="pt-0 pb-5" style={{ minHeight: 180 }}>
+          <div
+            className="d-flex justify-content-between align-items-center pb-2 mb-3"
+            style={{ borderBottom: "1px solid #F1F1F4" }}
+          >
+            <strong className="text-black" style={{ fontSize: 14 }}>
+              Patient: {alertPatientName(selectedAlert)}
+            </strong>
+            <small style={{ fontSize: 12, color: "#4F4F4F" }}>
+              {formatDate(selectedAlert?.createdAt, "MM/dd/yyyy hh:mm a")}
+            </small>
+          </div>
+          <p className="mb-0" style={{ fontSize: 14, lineHeight: "21px", color: "#4F4F4F", whiteSpace: "pre-wrap" }}>
+            {selectedAlert?.message}
+          </p>
+        </COffcanvasBody>
+      </COffcanvas>
 
       <>
         <FilterCanvas

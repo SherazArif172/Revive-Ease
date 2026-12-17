@@ -771,10 +771,6 @@ export const columnsApproved = ({
                   <img loading="lazy" src={CheckIcon} className="me-2" alt="Approve" />
                   Approve
                 </CDropdownItem>
-                <CDropdownItem onClick={() => handleAssignModal(row)}>
-                  <img loading="lazy" src={UserPlus} className="me-2" alt="Assign Coach" />
-                  Assign Coach
-                </CDropdownItem>
                 <CDropdownItem onClick={() => handleEditModal(row)}>
                   <img loading="lazy" src={Edit} className="me-2" alt="Edit" />
                   Edit
@@ -785,10 +781,17 @@ export const columnsApproved = ({
                 </CDropdownItem>
               </>
             ) : (
-              <CDropdownItem onClick={() => handleDiagnosisModal(row)}>
-                <img loading="lazy" src={Diagnose} className="me-2" alt="Diagnose" />
-                Associate Diagnosis
-              </CDropdownItem>
+              <>
+                {/* Coach can only be assigned once the patient is approved. */}
+                <CDropdownItem onClick={() => handleAssignModal(row)}>
+                  <img loading="lazy" src={UserPlus} className="me-2" alt="Assign Coach" />
+                  Assign Coach
+                </CDropdownItem>
+                <CDropdownItem onClick={() => handleDiagnosisModal(row)}>
+                  <img loading="lazy" src={Diagnose} className="me-2" alt="Diagnose" />
+                  Associate Diagnosis
+                </CDropdownItem>
+              </>
             )}
           </CDropdownMenu>
         </CDropdown>
