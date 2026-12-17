@@ -31,7 +31,7 @@ const AppHeader = () => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const userType = useSelector((state) => state.user.userType);
   const userName = useSelector((state) => state?.user?.profileData);
-  const { unreadMessages, unreadCount, unreadEscalations, escalationList, coachResponses, coachUnreadCount, systemNotifications, billingCancellations, markMessageChatAsRead, markEscalationAsRead, markCoachResponseAsRead, markBillingCancellationAsRead, markSystemNotificationAsRead, markAllSystemNotificationsAsRead, clearAllNotifications } = useNotifications();
+  const { unreadMessages, unreadCount, unreadEscalations, escalationList, coachResponses, coachUnreadCount, systemNotifications, billingCancellations, markMessageChatAsRead, markEscalationAsRead, markCoachResponseAsRead, markBillingCancellationAsRead, markSystemNotificationAsRead, markAllSystemNotificationsAsRead, clearAllNotifications, coachAlerts = [], markCoachAlertAsRead } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -213,7 +213,7 @@ const AppHeader = () => {
                       <CDropdownItem className="text-center py-4" style={{ color: '#6c757d' }}>
                         <div style={{ fontSize: '14px' }}>No new notifications</div>
                       </CDropdownItem>
-                    ) : (unreadMessages.length === 0 && unreadEscalations === 0 && (userType !== 'coach' || (coachUnreadCount === 0 && billingCancellations.length === 0)) && (userType !== 'admin' && userType !== 'clinic admin')) ? (
+                    ) : (unreadMessages.length === 0 && unreadEscalations === 0 && coachAlerts.length === 0 && (userType !== 'coach' || (coachUnreadCount === 0 && billingCancellations.length === 0)) && (userType !== 'admin' && userType !== 'clinic admin')) ? (
                       <CDropdownItem className="text-center py-4" style={{ color: '#6c757d' }}>
                         <div style={{ fontSize: '14px' }}>No new notifications  </div>
                       </CDropdownItem>
@@ -386,7 +386,8 @@ const AppHeader = () => {
                               // Navigate to patient detail or coach module view; adjust route if needed
                               navigate('/coachPatientDetail', {
                                 state: {
-                                  patientId: n?.patient?._id || n?.patient_id,
+                                  // `patient` may be a populated object or a bare id string.
+                                  patientId: n?.patient?._id || n?.patient_id || (typeof n?.patient === "string" ? n.patient : undefined),
                                   openMDNotes: true 
                                 }
                               });
@@ -420,6 +421,41 @@ const AppHeader = () => {
                             </div>
                           </CDropdownItem>
                         ))}
+                        {/* Coach alerts sent to this provider */}
+                        {userType === 'provider' && coachAlerts.map((alert) => {
+                          const p = alert?.patient_id;
+                          const c = alert?.coach_id;
+                          const coachName = [c?.first_name, c?.last_name].filter(Boolean).join(' ');
+                          return (
+                            <CDropdownItem
+                              key={alert._id}
+                              className="notification-item"
+                              onClick={() => markCoachAlertAsRead(alert._id)}
+                              style={{ padding: '15px 20px', borderBottom: '1px solid #f8f9fa', cursor: 'pointer', backgroundColor: '#fff8f0' }}
+                              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fdeedd'}
+                              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#fff8f0'}
+                            >
+                              <div className="w-100">
+                                <div className="d-flex justify-content-between align-items-start mb-2">
+                                  <strong style={{ fontSize: '14px', color: '#2c3e50', fontWeight: '600' }}>
+                                    Alert from {coachName ? `Coach ${coachName}` : 'Coach'}
+                                  </strong>
+                                  <small style={{ color: '#6c757d', fontSize: '12px', flexShrink: 0, marginLeft: '8px' }}>
+                                    {alert.createdAt ? formatDate(alert.createdAt, 'MMM dd, hh:mm a') : ''}
+                                  </small>
+                                </div>
+                                {p?.first_name && (
+                                  <div style={{ fontSize: '12px', color: '#6c757d', marginBottom: 4 }}>
+                                    Patient: {[p.first_name, p.last_name].filter(Boolean).join(' ')}
+                                  </div>
+                                )}
+                                <div style={{ fontSize: '13px', color: '#f88200', whiteSpace: 'break-spaces' }}>
+                                  {alert.message}
+                                </div>
+                              </div>
+                            </CDropdownItem>
+                          );
+                        })}
                         {/* Escalations are provider / clinic-admin items (they open /sign-off) */}
                         {(userType === 'provider' || userType === 'clinic admin') && escalationList?.map((item) => (
                           <CDropdownItem

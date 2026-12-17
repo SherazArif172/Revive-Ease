@@ -189,7 +189,7 @@ const CreateBilling = () => {
             },
             ignoreRowClick: true,
             allowOverflow: true,
-            button: true
+            center: true, compact: true, grow: 0
         },
         {
             name: "Start Date",
@@ -222,7 +222,7 @@ const CreateBilling = () => {
         },
         {
             name: "Action",
-            button: true,
+            center: true, compact: true, grow: 0,
             cell: (row) => (
                 <div>
                     <CDropdown variant="" direction="dropstart">

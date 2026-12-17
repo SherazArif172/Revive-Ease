@@ -1,0 +1,143 @@
+// Coach > Billing — follows Figma "Billing" (Coach section).
+$bl-orange: #f88200;
+
+.bl {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: "Montserrat", sans-serif;
+
+  button:focus,
+  button:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  &-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #f7f9fb;
+    border-radius: 8px;
+    padding: 8px;
+  }
+
+  &-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: transparent;
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      color: #484848;
+      cursor: pointer;
+
+      &.active {
+        background: rgba(248, 130, 0, 0.1);
+        color: $bl-orange;
+        font-weight: 600;
+      }
+    }
+  }
+
+  &-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+
+    &.pending { background: #d8913d; }
+    &.ready { background: #149819; }
+    &.billed { background: #197ab1; }
+    &.canceled { background: #b91616; }
+    &.default { background: #a6a6a6; }
+  }
+
+  &-actions {
+    display: flex;
+    gap: 12px;
+  }
+
+  &-btn {
+    min-width: 171px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-family: "Inter", sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: normal;
+    cursor: pointer;
+    white-space: nowrap;
+    border: 0.5px solid $bl-orange;
+    filter: drop-shadow(2px 4px 8px rgba(3, 87, 113, 0.16));
+
+    &.fill {
+      background: $bl-orange;
+      color: #fff;
+    }
+
+    &.outline {
+      background: #fff;
+      color: $bl-orange;
+    }
+  }
+
+  &-id {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  // Table: blue header, 54px rows, grey text, Figma checkboxes.
+  &-table {
+    border: 1px solid #e4e4e4;
+    border-radius: 8px;
+    overflow: hidden;
+
+    input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      border: 1px solid #04470c;
+      border-radius: 2px;
+      background: #fafafa;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      position: relative;
+
+      &:checked::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 1px;
+        width: 5px;
+        height: 10px;
+        border: solid #04470c;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+
+      &:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+    }
+  }
+}

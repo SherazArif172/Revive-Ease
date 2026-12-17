@@ -114,7 +114,7 @@ const AddNewProvider = ({
                   )}
                 </div>{" "}
                 <div className="col">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     First Name *
                   </label>
                   <input
@@ -130,7 +130,7 @@ const AddNewProvider = ({
                   )}
                 </div>
                 <div className="col">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     Middle Name
                   </label>
                   <input
@@ -143,7 +143,7 @@ const AddNewProvider = ({
                   />
                 </div>
                 <div className="col">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     Last Name *
                   </label>
                   <input
@@ -161,7 +161,7 @@ const AddNewProvider = ({
               </div>
               <div className="row pt-5">
                 <div className="col">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     Email *
                   </label>
                   <input
@@ -177,7 +177,7 @@ const AddNewProvider = ({
                   )}
                 </div>
                 <div className="col">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     Cell Number *
                   </label>
                   <input
@@ -195,7 +195,7 @@ const AddNewProvider = ({
               </div>
               <div className="row pt-5">
                 <div className="col-md-6">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     User Type *
                   </label>
                   <select

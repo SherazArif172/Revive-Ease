@@ -19,6 +19,12 @@ export const patientSlice = createApi({
       query: ({ patientId, period }) => `/provider/patients/${patientId}/migraine/monitoring?period=${period}`,
       providesTags: ['Patients'],
     }),
+    // Coach > Patient Engagement: migraine progress for a period ("week" | "month").
+    // Returns migraine_days: { count, dates } and weekly_reports[] (period_start, period_end).
+    getMigraineProgress: builder.query({
+      query: ({ patientId, period }) => `/migraine/progress?period=${period}&patient_id=${patientId}`,
+      providesTags: ['Patients'],
+    }),
     // Monitoring History check-ins (patientData.monitoring_history.check_ins.data[]).
     updateCheckIn: builder.mutation({
       query: ({ patientId, checkInId, payload }) => ({
@@ -119,7 +125,7 @@ export const patientSlice = createApi({
     }),
 
     getPatientById: builder.query({
-      query: ({ id, page, rowsPerPage, currentTab, month, year, graphType, startDate, endDate, actorId, actorType, patientInfoTab }) => {
+      query: ({ id, page, rowsPerPage, currentTab, month, year, graphType, startDate, endDate, actorId, actorType, patientInfoTab, journeyGrouped, journeyGroupedPage, journeyGroupedLimit }) => {
         const params = new URLSearchParams();
         console.log(graphType);
         if (page) {
@@ -155,6 +161,12 @@ export const patientSlice = createApi({
         if (actorId) params.append("actorId", actorId);
         if (actorType) params.append("actorType", actorType);
         if (patientInfoTab) params.append("patientInfoTab", patientInfoTab);
+        // Journey tab: one row per assignment (backend groups the days).
+        if (journeyGrouped) {
+          params.append("journeyGrouped", "true");
+          if (journeyGroupedPage) params.append("journeyGroupedPage", journeyGroupedPage);
+          if (journeyGroupedLimit) params.append("journeyGroupedLimit", journeyGroupedLimit);
+        }
         // Construct the URL for fetching patient details
         return `/getpateintdetails/${id}?${params.toString()}`;
       },
@@ -191,7 +203,7 @@ export const patientSlice = createApi({
 
 
     getSignOffPatients: builder.query({
-      query: ({ provider_id, clinic_id, provider_name, month, start_date, end_date, status, page, rowsPerPage, include_notifications }) => {
+      query: ({ provider_id, clinic_id, provider_name, month, start_date, end_date, status, page, rowsPerPage, include_notifications, product }) => {
         const params = new URLSearchParams();
 
         // Add all parameters that have values
@@ -202,6 +214,7 @@ export const patientSlice = createApi({
         if (end_date) params.append('end_date', end_date);
         if (provider_name) params.append('provider_name', provider_name);
         if (status) params.append('status', status);
+        if (product) params.append('product', product); // "Pain App" | "Migraine App"
         params.append('page', page);
         params.append('limit', rowsPerPage);
         if (include_notifications) params.append('include_notifications', 'true');
@@ -349,4 +362,4 @@ export const patientSlice = createApi({
   }),
 });
 
-export const { useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;
+export const { useGetMigraineProgressQuery, useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;

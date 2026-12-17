@@ -1,26 +1,22 @@
 import React from "react";
 import DataTable from "../../../../Components/DataTable/DataTable";
-import { EngagemenetMedicineColumns } from "../../../../Components/DataTable/commonColumn";
+import { CoachEngagementMedicineColumns, EngagemenetMedicineColumns } from "../../../../Components/DataTable/commonColumn";
 import customStyles from "../../../../Components/DataTable/CustomStyle";
 import Sorticon from "../../../../assets/icons/sort.png";
 
-const EngagementMedicineReport = ({ patientData }) => {
-  const columns = EngagemenetMedicineColumns();
-
-  const weelyMedicineLog = patientData?.medicine_log_data;
-  console.log("weelyMedicineLog",weelyMedicineLog);
+// variant="coach" = Coach > Patient Engagement Figma column set.
+const EngagementMedicineReport = ({ patientData, variant }) => {
+  const columns = variant === "coach" ? CoachEngagementMedicineColumns() : EngagemenetMedicineColumns();
 
   return (
-    <>
-      <div className="mt-3">
-        <DataTable
-          columns={columns}
-          data={weelyMedicineLog}
-          customStyles={customStyles}
-          sortIcon={<img loading="lazy" src={Sorticon} />}
-        />
-      </div>
-    </>
+    <div className={variant === "coach" ? "" : "mt-3"}>
+      <DataTable
+        columns={columns}
+        data={patientData?.medicine_log_data}
+        customStyles={customStyles}
+        sortIcon={<img loading="lazy" src={Sorticon} alt="" />}
+      />
+    </div>
   );
 };
 

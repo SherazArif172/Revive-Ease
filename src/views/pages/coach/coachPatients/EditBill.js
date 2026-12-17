@@ -153,7 +153,7 @@ const EditBill = () => {
             ),
             ignoreRowClick: true,
             allowOverflow: true,
-            button: true
+            center: true, compact: true, grow: 0
         },
         { name: "Start Date", selector: (row) => row?.date ? formatDateOnly(row?.date, "MM/dd/yyyy") : "N/A", sortable: true },
         { name: "Monitoring", selector: (row) => formatTime(row?.total_time), sortable: true },
@@ -162,7 +162,7 @@ const EditBill = () => {
         { name: "Total Hours", selector: (row) => formatTime(row?.call_time + row?.total_time + row?.additional_time), sortable: true },
         {
             name: "Action",
-            button: true,
+            center: true, compact: true, grow: 0,
             cell: (row) => (
                 <div>
                     <CDropdown variant="" direction="dropstart">

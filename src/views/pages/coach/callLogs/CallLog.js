@@ -82,7 +82,7 @@ const CallLog = () => {
     ) },
     {
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) =>
         row?.session_status === "Ready to Bill" || row?.session_status === "Cancelled" ? (
           <CDropdown variant="" direction="dropstart">

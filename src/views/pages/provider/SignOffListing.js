@@ -149,6 +149,9 @@ const SignOffListing = () => {
   const [isProviderLoading, setIsProviderLoading] = useState(false);
   const user = useSelector((state) => state?.user);
   const [page, setPage] = useState(1);
+  // Product filter: Pain App / Migraine App patients, same table.
+  const [productFilter, setProductFilter] = useState("pain");
+  const isMigraineView = productFilter === "migraine";
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const clinic_id = user?.profileData?.clinic_id;
 
@@ -197,7 +200,8 @@ const SignOffListing = () => {
     end_date: toApiDate(endDate),
     page,
     rowsPerPage,
-    provider_name: selectedProvider
+    provider_name: selectedProvider,
+    product: isMigraineView ? "Migraine App" : "Pain App",
   };
 
   // Add provider_id or clinic_id based on user type
@@ -207,8 +211,9 @@ const SignOffListing = () => {
     queryParams.clinic_id = user?.profileData?.clinic_id;
   }
 
+  // isFetching (not isLoading): also true when switching Pain/Migraine, date or page, so the skeleton shows.
   // eslint-disable-next-line no-unused-vars
-  const { data: signOffPatients, isLoading: signOffListingLoading, refetch } = useGetSignOffPatientsQuery(queryParams, { refetchOnMountOrArgChange: true });
+  const { data: signOffPatients, isFetching: signOffListingLoading, refetch } = useGetSignOffPatientsQuery(queryParams, { refetchOnMountOrArgChange: true });
 
   const signOffList = useSelector(state => state?.allPatients?.signOffPatients?.data);
 
@@ -253,8 +258,12 @@ const SignOffListing = () => {
 
   const sortedPatients = React.useMemo(() => {
     if (!signOffList?.patients) return [];
+    const byProduct = signOffList.patients.filter((p) => {
+      if (!p?.product) return true; // backend filters by ?product; rows without product pass through
+      return isMigraineView ? /migraine/i.test(p.product) : !/migraine/i.test(p.product);
+    });
 
-    return [...signOffList.patients].sort((a, b) => {
+    return [...byProduct].sort((a, b) => {
       const getEscalationDate = (patient) => {
         // All backend dates are UTC
         if (patient.latestEscalation?.createdAt) {
@@ -272,7 +281,7 @@ const SignOffListing = () => {
       // Compare UTC timestamps
       return dateB.getTime() - dateA.getTime();
     });
-  }, [signOffList?.patients]);
+  }, [signOffList?.patients, isMigraineView]);
 
 
   useEffect(() => {
@@ -306,6 +315,10 @@ const SignOffListing = () => {
     }
   }, [location?.state?.focusPatientId, signOffList?.patients, navigate, location.pathname, location.state]);
   const isClinicAdmin = user?.userType === "clinic admin";
+  // Score column follows the product filter: migraine score for Migraine App patients.
+  const scoreLabel = isMigraineView ? "Migraine Score" : "Pain Score";
+  const scoreOf = (row) => (isMigraineView ? row?.latestMigraineScore?.value : row?.latestPainScore?.value);
+  const cmpOf = (row) => (isMigraineView ? row?.migraineScoreComparison : row?.painScoreComparison);
 
   const columns = [
     {
@@ -332,23 +345,23 @@ const SignOffListing = () => {
       )
     },
     {
-      name: 'Pain Score',
-      selector: row => row.latestPainScore?.value,
+      name: scoreLabel,
+      selector: row => scoreOf(row),
       width: '150px',
       sortable: true,
       cell: row => (
         <div className="d-flex align-items-center gap-3">
-          <span className="signoff-pain-value">{fmtPain(row.latestPainScore?.value)}</span>
-          {row.painScoreComparison && (
+          <span className="signoff-pain-value">{fmtPain(scoreOf(row))}</span>
+          {cmpOf(row) && (
             <div className="d-flex align-items-center gap-1">
               <img
-                src={row.painScoreComparison.trend === "up" ? statsUp : statsDown}
+                src={cmpOf(row).trend === "up" ? statsUp : statsDown}
                 alt="trend"
                 height={10}
                 width={16}
               />
-              <span className={`signoff-trend ${row.painScoreComparison.trend === "up" ? "up" : "down"}`}>
-                {row.painScoreComparison.percentage}%
+              <span className={`signoff-trend ${cmpOf(row).trend === "up" ? "up" : "down"}`}>
+                {cmpOf(row).percentage}%
               </span>
             </div>
           )}
@@ -577,6 +590,26 @@ const SignOffListing = () => {
             </>
           )}
 
+          <div className="signoff-product-toggle" role="group" aria-label="Patient type">
+            {[["pain", "Pain"], ["migraine", "Migraine"]].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={productFilter === key ? "active" : ""}
+                aria-pressed={productFilter === key}
+                onClick={() => {
+                  if (productFilter === key) return;
+                  setProductFilter(key);
+                  setPage(1);
+                  setSelectedRows([]);
+                  setToggleCleared((v) => !v);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="signoff-date-range">
           <label className="signoff-date-label mb-0">Date Range:</label>
           <DatePicker
@@ -697,19 +730,19 @@ const SignOffListing = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="signoff-strip-label">Pain Trend</div>
+                  <div className="signoff-strip-label">{isMigraineView ? "Migraine Trend" : "Pain Trend"}</div>
                   <div className="d-flex align-items-center gap-2">
-                    <span className="signoff-strip-pain">{fmtPain(selectedPatientForReview.latestPainScore?.value) ?? "--"}</span>
-                    {selectedPatientForReview.painScoreComparison && (
+                    <span className="signoff-strip-pain">{fmtPain(scoreOf(selectedPatientForReview)) ?? "--"}</span>
+                    {cmpOf(selectedPatientForReview) && (
                       <span className="d-flex align-items-center gap-1">
                         <img
-                          src={selectedPatientForReview.painScoreComparison.trend === "up" ? statsUp : statsDown}
+                          src={cmpOf(selectedPatientForReview).trend === "up" ? statsUp : statsDown}
                           alt="trend"
                           height={9}
                           width={13}
                         />
-                        <span className={`signoff-trend ${selectedPatientForReview.painScoreComparison.trend === "up" ? "up" : "down"}`}>
-                          {selectedPatientForReview.painScoreComparison.percentage}%
+                        <span className={`signoff-trend ${cmpOf(selectedPatientForReview).trend === "up" ? "up" : "down"}`}>
+                          {cmpOf(selectedPatientForReview).percentage}%
                         </span>
                       </span>
                     )}

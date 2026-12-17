@@ -650,6 +650,11 @@ const CoachPatient = () => {
         visible={addPatientModal}
         setVisible={setAddPatientModal}
         refetch={refetchPatients}
+        onAdded={() => {
+          // Clear the search so the new patient isn't hidden by an old search term.
+          setFilterText("");
+          setPagination((prev) => ({ ...prev, currentPage: 1 }));
+        }}
       />
       <ConfirmPopup
         visible={flagStep === "confirm"}

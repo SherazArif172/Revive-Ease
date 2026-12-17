@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
     useGetChatNotificationsQuery,
@@ -12,7 +12,8 @@ import {
     useGetSystemNotificationsQuery,
     useMarkSystemNotificationAsReadMutation,
     useMarkAllSystemNotificationsAsReadMutation,
-    useGetSystemUnreadNotificationCountQuery
+    useGetSystemUnreadNotificationCountQuery,
+    useGetProviderCoachAlertsQuery
 } from '../../redux/apis/notification_api';
 
 const NotificationContext = createContext();
@@ -103,6 +104,28 @@ export const NotificationProvider = ({ children }) => {
     const [markSystemNotificationAsRead] = useMarkSystemNotificationAsReadMutation();
     const [markAllSystemNotificationsAsRead] = useMarkAllSystemNotificationsAsReadMutation();
 
+    // Coach alerts for the provider. The API has `isSeen` but no "mark seen" endpoint yet,
+    // so read alerts are remembered in this browser (per provider).
+    const { data: providerAlertsData, refetch: refetchProviderAlerts } = useGetProviderCoachAlertsQuery(userId, {
+        skip: userType !== 'provider' || !userId,
+        pollingInterval: 60000,
+    });
+    const seenKey = `seenCoachAlerts_${userId}`;
+    const [seenAlertIds, setSeenAlertIds] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch { return []; }
+    });
+    const saveSeen = (ids) => {
+        const next = [...new Set([...seenAlertIds, ...ids])];
+        setSeenAlertIds(next);
+        try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* ignore */ }
+    };
+    const coachAlerts = userType === 'provider'
+        ? (providerAlertsData?.alertData || [])
+            .filter(a => a?.sendToProvider !== false && !a?.deleted && !a?.isSeen && !seenAlertIds.includes(a?._id))
+            .sort((a, b) => new Date(b?.createdAt) - new Date(a?.createdAt))
+        : [];
+    const markCoachAlertAsRead = (alertId) => alertId && saveSeen([alertId]);
+
     // Unread counts
     const unreadMessages = data?.unreadMessages || [];
     const unreadChatCount = data?.unreadCount || 0;
@@ -133,7 +156,7 @@ export const NotificationProvider = ({ children }) => {
         ? (unreadChatCount + coachUnreadCount)
         : (userType === 'admin' || userType === 'sub admin' || userType === 'clinic admin')
             ? systemUnreadCountForUser
-            : (unreadChatCount + unreadEscalations);
+            : (unreadChatCount + unreadEscalations + coachAlerts.length);
 
     // "Mark all as read": unread chats AND (provider / clinic admin) unread escalations.
     const clearAllNotifications = async () => {
@@ -144,14 +167,24 @@ export const NotificationProvider = ({ children }) => {
                 .filter(e => e?.escalationId && !(userType === 'provider' ? e.isAcknowledged : e.acknowledgedByClinic))
                 .map(e => e.escalationId)
             : [];
-        if (!chatIds.length && !escalationIds.length) return;
-        await Promise.all([
+        // Coach: also the unread provider responses.
+        const responseIds = userType === 'coach'
+            ? coachResponses.filter(n => n?.id && n?.isRead !== true).map(n => n.id)
+            : [];
+        if (coachAlerts.length) saveSeen(coachAlerts.map(a => a._id));
+        if (!chatIds.length && !escalationIds.length && !responseIds.length) return;
+        await Promise.allSettled([
             ...chatIds.map(chatId => markAsRead({ userId, chatId })),
+            ...responseIds.map(id => markCoachResponseRead({ response_id: id, coach_id: userId })),
             ...escalationIds.map(id => markEscalationRead(
                 userType === 'provider' ? { escalation_id: id, provider_id: userId } : { escalation_id: id, clinic_id: clinicId }
             )),
         ]);
         refetch();
+        if (responseIds.length) {
+            refetchCoachResponses();
+            refetchCoachResponsesCount();
+        }
         if (escalationIds.length) {
             refetchEscalations();
             refetchLatestEscalation();
@@ -229,6 +262,8 @@ export const NotificationProvider = ({ children }) => {
                 unreadEscalations,
                 escalationList,
                 coachResponses: providerResponsesUnread,
+                coachAlerts,
+                markCoachAlertAsRead,
                 coachUnreadCount,
                 systemNotifications,
                 systemUnreadCount: systemUnreadCountForUser,
@@ -248,6 +283,7 @@ export const NotificationProvider = ({ children }) => {
                     refetchLatestEscalation();
                     refetchCoachResponses();
                     refetchCoachResponsesCount();
+                    if (userType === 'provider') refetchProviderAlerts();
                     if (userType === 'admin' || userType === 'sub admin' || userType === 'clinic admin') {
                         refetchSystemNotifications();
                         refetchSystemUnreadCount();

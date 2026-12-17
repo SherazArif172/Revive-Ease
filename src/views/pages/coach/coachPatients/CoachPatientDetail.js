@@ -1,4 +1,3 @@
-import { CAvatar } from "@coreui/react";
 import TabContext from "@mui/lab/TabContext";
 import TabList from "@mui/lab/TabList";
 import TabPanel from "@mui/lab/TabPanel";
@@ -18,7 +17,6 @@ import PatientEngagement from "./PatientEngagement";
 import Communication from "./Communication";
 import {
   useAssignCoachProviderToPatientMutation,
-  useGetAllPatientQuery,
   useGetPatientByIdQuery,
 } from "../../../../redux/apis/allPatient_api";
 import { useDispatch, useSelector } from "react-redux";
@@ -27,7 +25,9 @@ import { base_url } from "../../../../global/global";
 import PatientCallCanvas from "./PatientCallCanva";
 import MyCoachNote from "./MyCoachNote";
 import EscalationForm from "../coachPatients/EscalationForm";
+import { resolveAvatar, onAvatarError } from "../../../../utils/avatar";
 import Outcome from "../coachPatients/OutcomeCoach";
+import Skeleton from "@mui/material/Skeleton";
 
 const CoachPatientDetail = () => {
   const userType = useSelector((state) => state.user.userType);
@@ -57,7 +57,20 @@ const CoachPatientDetail = () => {
   const isCallLogAdd = useSelector((state) => state?.allBilling?.addCallLog);
   const callTime = patientData?.last_call?.duration;
   const { state: locationState } = useLocation();
-  const patient_id = locationState?._id || locationState?.patientId;
+  // Opened from the list (row._id) or a chat/notification (patientId / patient_id).
+  // Fallbacks keep the page working after a reload or when the link carried no id:
+  // the last opened patient (sessionStorage), then the patient already shown on screen.
+  const isObjectId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
+  const patient_id = [
+    locationState?._id,
+    locationState?.patientId,
+    locationState?.patient_id,
+    sessionStorage.getItem("coachPatientId"),
+    patientData?._id,
+  ].find(isObjectId);
+  useEffect(() => {
+    if (patient_id) sessionStorage.setItem("coachPatientId", patient_id);
+  }, [patient_id]);
 
   // Use a ref to track the current patient ID
   const currentPatientIdRef = useRef(patient_id);
@@ -127,11 +140,16 @@ const CoachPatientDetail = () => {
     actorType: actorType,
   });
 
+  // Loading, or the store still holds the previously opened patient.
+  const headerLoading = patientDetailLoading || (!!patient_id && patientData?._id !== patient_id);
   const first_names = patientData?.first_name;
   const middle_names = patientData?.middle_name;
   const last_names = patientData?.last_name;
 
-  const { refetch: patientRefetch, isLoading: getAllPatientIsLoading } = useGetAllPatientQuery();
+  // Was useGetAllPatientQuery() with no arguments: it crashed ("Cannot destructure 'filterText'")
+  // and fetched nothing useful. The patient's own details query covers refresh + loading.
+  const patientRefetch = refetch;
+  const getAllPatientIsLoading = patientDetailLoading;
 
   const profile_pic = patientData?.profile_img;
 
@@ -235,7 +253,7 @@ const CoachPatientDetail = () => {
 
   return (
     <>
-      <div ref={observedDivRef} className="main-container mt-3">
+      <div ref={observedDivRef} className="main-container mt-3 coach-pd">
         <div className="d-flex ps-3 bg-white user-sm-container">
           <div className="d-flex justify-content-between w-100">
             <div className="d-flex align-items-center">
@@ -250,15 +268,25 @@ const CoachPatientDetail = () => {
               </div>
 
               <div className="d-flex align-items-center">
-                <CAvatar
-                  textColor="white"
-                  className="ms-2"
-                  src={`${base_url + profile_pic}`}
-                ></CAvatar>
+                {headerLoading ? (
+                  <Skeleton variant="circular" width={40} height={40} className="ms-2" sx={{ bgcolor: "#EDF1F4" }} />
+                ) : (
+                  <img
+                    className="ms-2 pd-avatar"
+                    src={resolveAvatar(base_url, profile_pic)}
+                    onError={onAvatarError}
+                    alt=""
+                  />
+                )}
               </div>
 
-              <div className="profile-name">{`${last_names ? last_names : ""} ${middle_names ? middle_names : ""
-                } ${first_names ? first_names : ""}`}</div>
+              <div className="profile-name">
+                {headerLoading ? (
+                  <Skeleton variant="rounded" width={160} height={22} sx={{ bgcolor: "#EDF1F4" }} />
+                ) : (
+                  [first_names, middle_names, last_names].filter(Boolean).join(" ")
+                )}
+              </div>
 
               {!showViewOnly && (
                 <div>
@@ -298,7 +326,7 @@ const CoachPatientDetail = () => {
                       width={14}
                     />{" "}
                     <span className="fs-14 fw-bold roboto font-orange">
-                      Call {first_names}
+                      Call {headerLoading ? "" : first_names}
                     </span>
                   </div>
                   <div className="any">

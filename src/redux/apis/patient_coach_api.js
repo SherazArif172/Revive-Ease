@@ -13,6 +13,16 @@ export const coachPatientSlice = createApi({
             query: ({ category, subCategory }) => `/getcategory/filters?category=${category ? category : ""}&hierarchy=${subCategory ? subCategory : ""}`,
             providesTags: ["patients"],
         }),
+        // Videos for "Assign New Task": /api/getvideodata?category=Relax|Chill|Activity
+        // and for Learn also &learning_category=Revive Edge.
+        getVideoData: builder.query({
+            query: ({ category, learningCategory }) => {
+                const params = new URLSearchParams({ category });
+                if (learningCategory) params.append("learning_category", learningCategory);
+                return `/api/getvideodata?${params.toString()}`;
+            },
+            providesTags: ["patients"],
+        }),
         getTemplateDetails: builder.query({
             query: (id) => `/template/${id}`
         }),
@@ -26,7 +36,7 @@ export const coachPatientSlice = createApi({
                 try {
                     const { data } = await queryFulfilled;
                     if (data) {
-                        toast.success("Task Assigned Successfully!");
+                        toast.success("Task Assigned Successfully!", { toastId: "task-assigned" }); // one toast for a date range
                     }
                 } catch (err) {
                     toast.error(err?.error?.data?.message);
@@ -261,4 +271,4 @@ export const coachPatientSlice = createApi({
 });
 
 // Export hooks for usage in functional components
-export const { useTemplateDetailsUpdateMutation, useDeleteTemplateDetailMutation, useGetTemplateDetailsQuery, useGetProfileDetailsByIdQuery, useTemplateUpdateMutation, useSendEmailMutation, useAssignTaskMutation, useGetCategoriesQuery, useSendAlertMsgMutation, useAddCoachReportsMutation, useDeleteTaskMutation, useGetAllTemplateQuery, useAddTemplateMutation, useCloneTemplateMutation, useDeleteTemplateMutation, useGetCoachAlertMessageQuery, useGetCoachAlerLogQuery } = coachPatientSlice;
+export const { useTemplateDetailsUpdateMutation, useDeleteTemplateDetailMutation, useGetTemplateDetailsQuery, useGetProfileDetailsByIdQuery, useTemplateUpdateMutation, useSendEmailMutation, useAssignTaskMutation, useGetCategoriesQuery, useGetVideoDataQuery, useSendAlertMsgMutation, useAddCoachReportsMutation, useDeleteTaskMutation, useGetAllTemplateQuery, useAddTemplateMutation, useCloneTemplateMutation, useDeleteTemplateMutation, useGetCoachAlertMessageQuery, useGetCoachAlerLogQuery } = coachPatientSlice;

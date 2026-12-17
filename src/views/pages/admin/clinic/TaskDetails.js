@@ -180,7 +180,7 @@ const TaskDetails = () => {
     { name: "Duration", selector: (r) => r.video_duration },
     {
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) => (
         <CDropdown direction="dropstart">
           <CDropdownToggle size="sm">

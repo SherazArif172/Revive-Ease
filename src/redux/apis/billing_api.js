@@ -101,7 +101,10 @@ export const billingApi = createApi({
                     await queryFulfilled;
                     toast.success("Session started successfully!");
                 } catch (err) {
-                    toast.error(err?.error?.data?.message || "Failed to start session.");
+                    const msg = err?.error?.data?.message || "";
+                    // Re-opening a patient whose session is running is fine: the timer just continues.
+                    if (/already started/i.test(msg)) return;
+                    toast.error(msg || "Failed to start session.");
                 }
             },
             invalidatesTags: ["Billing"],
@@ -418,6 +421,22 @@ export const billingApi = createApi({
             },
             invalidatesTags: ["Billing", "BillingStatus"],
         }),
+        // Coach > Patient Engagement "Ready for billing": marks the given sessions "Ready to Bill".
+        markSessionsReadyToBill: builder.mutation({
+            query: ({ sessionIds, actorId, actorType }) => ({
+                url: "/billing/update-session-status",
+                method: "PATCH",
+                body: { session_ids: sessionIds, sessionStatus: "Ready to Bill", actorId, actorType },
+            }),
+            async onQueryStarted(arg, { queryFulfilled }) {
+                try {
+                    await queryFulfilled;
+                } catch (err) {
+                    toast.error(err?.error?.data?.message || "Failed to mark sessions ready for billing.");
+                }
+            },
+            invalidatesTags: ["Billing", "BillingStatus"],
+        }),
         reCreateBilling: builder.mutation({
             query: (arg) => ({
                 url: `/billing/retry/${arg?.patient_id}/${arg?.billing_id}`,
@@ -465,6 +484,7 @@ export const {
     useStartSessionMutation,
     usePauseSessionMutation,
     useReadyToBillMutation,
+    useMarkSessionsReadyToBillMutation,
     useCancelBillingMutation,
     useAddCallLogMutation,
     useUpdateCallLogMutation,

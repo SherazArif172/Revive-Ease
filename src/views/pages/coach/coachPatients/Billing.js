@@ -15,12 +15,47 @@ import DatePicker from "react-datepicker";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useGetBillingAssignedCptQuery } from "../../../../redux/apis/billing_api";
-import { formatDate ,formatDateOnly } from "../../../../utils/dateUtils";
-import { customStylesBillingWithCpt } from "../../../../Components/DataTable/CustomStyle";
+import { formatDate } from "../../../../utils/dateUtils";
 import Edit from "../../../../assets/icons/edit.png";
 import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
 import ConfirmPopup from "../../../../Components/Modal/ConfirmPopup";
 import { toast } from "react-toastify";
+import "./Billing.scss";
+
+// [filter key, label, dot class] — Figma: All / Pending / Ready to Bill / Billed / Canceled
+const STATUS_TABS = [
+  ["All", "All", null],
+  ["Pending", "Pending", "pending"],
+  ["Ready to Bill", "Ready to Bill", "ready"],
+  ["BilledOrPayment", "Billed", "billed"],
+  ["Cancelled", "Canceled", "canceled"],
+];
+
+const BILLING_TABLE_STYLES = {
+  headRow: { style: { backgroundColor: "#007E9E", minHeight: "52px", borderBottom: "none", paddingLeft: "16px" } },
+  headCells: {
+    style: {
+      color: "#fff",
+      fontFamily: "Montserrat, sans-serif",
+      fontSize: "14px",
+      fontWeight: 500,
+      padding: "14px 12px",
+      borderRight: "0.5px solid #fff",
+    },
+  },
+  rows: {
+    style: {
+      minHeight: "54px",
+      paddingLeft: "16px",
+      color: "#626262",
+      fontFamily: "Montserrat, sans-serif",
+      fontSize: "14px",
+      fontWeight: 500,
+      "&:not(:last-of-type)": { borderBottom: "1px solid #e4e4e4" },
+    },
+  },
+  cells: { style: { padding: "16px 12px" } },
+};
 
 const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
   const isCallLogAdd = useSelector((state) => state?.allBilling?.addCallLog);
@@ -88,11 +123,13 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
     }
   };
 
-  const formatTime = (timeInSeconds) => {
-    const hours = Math.floor(timeInSeconds / 3600);
-    const minutes = Math.floor((timeInSeconds % 3600) / 60);
-    const seconds = timeInSeconds % 60;
-    return `${hours} hr ${minutes} min ${seconds} sec`;
+  // Figma columns: Billing ID (status dot + id), Hours, Last Active On.
+  const totalSeconds = (row) =>
+    (Number(row?.total_monitoring_time) || 0) + (Number(row?.total_calling_time) || 0) + (Number(row?.total_additional_time) || 0);
+  const formatHours = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return m ? `${h} hr ${m} min` : `${h} hr`;
   };
 
   const columns = [
@@ -103,84 +140,40 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
         const isUnbilled = !row?.invoiceNumber;
         return (
           <div
-            className={`d-flex align-items-center gap-2 ${isUnbilled ? '' : 'reset-password'}`}
+            className="bl-id"
             onClick={isUnbilled ? undefined : (e) => navigateUserDetail(e, row)}
-            style={{
-              cursor: isUnbilled ? 'default' : 'pointer'
-            }}
+            style={{ cursor: isUnbilled ? "default" : "pointer" }}
+            title={row?.status}
           >
-            <span className={`status-dot ${getStatusColor(row?.status)}`}></span>
+            <span className={`bl-dot ${getStatusColor(row?.status)}`} />
             {row?.invoiceNumber || "Unbilled"}
           </div>
         );
       },
       sortable: true,
-      grow: 2,
     },
-    { name: "Start Date", selector: (row) => formatDateOnly(row?.monitoringStartDate, "MM/dd/yyyy"), sortable: true },
-    { name: "Monitoring", selector: (row) => formatTime(row.total_monitoring_time), sortable: true, width: " 140px" },
-    { name: "Calling", selector: (row) => formatTime(row.total_calling_time), sortable: true, width: " 140px" },
-    { name: "Additional Resources", selector: (row) => formatTime(row?.total_additional_time), sortable: true, width: " 140px" },
-    { name: "Total Hours", selector: (row) => formatTime(row.total_calling_time + row.total_monitoring_time + row?.total_additional_time), sortable: true, width: " 140px" },
+    { name: "Hours", selector: totalSeconds, format: (row) => formatHours(totalSeconds(row)), sortable: true },
     {
-      name: "CPT Assigned",
-      selector: (row) =>
-        row?.cptCodes?.length ? [...new Set(row?.cptCodes)].join(", ") : "N/A",
+      name: "Last Active On",
+      selector: (row) => row?.updatedAt || "",
+      format: (row) => (row?.updatedAt ? formatDate(row.updatedAt, "MM/dd/yyyy, hh:mm a") : "--"),
       sortable: true,
-      cell: (row) => {
-        // Count occurrences of each CPT code
-        const countOccurrences = (arr) => {
-          const counts = {};
-          arr.forEach(code => {
-            counts[code] = (counts[code] || 0) + 1;
-          });
-          return counts;
-        };
-
-        // Format the counts into "code-count" pairs
-        const formatCodes = (codes) => {
-          if (!Array.isArray(codes)) return "-";
-
-          const counts = countOccurrences(codes);
-          return Object.entries(counts)
-            .map(([code, count]) => `${code} (${count})`)
-            .join(", ");
-        };
-
-        return (
-          <div className="d-flex" data-tag="allowRowEvents">
-            <div aria-hidden="true">
-              {row?.cptCodes ? formatCodes(row?.cptCodes) : "-"}
-            </div>
-          </div>
-        );
-      },
-      grow: 2
-    },
-    {
-      name: "Status",
-      selector: (row) => row?.status,
-      cell: (row) => <span title={row?.status}>{row?.status}</span>,
-      sortable: true,
-      wrap: true,
-      minWidth: "160px"
     },
   ];
 
   const getStatusColor = (status) => {
     switch (status) {
       case "Pending":
-        return "dot-pending";
+        return "pending";
       case "Ready to Bill":
-        return "dot-success";
+        return "ready";
       case "Billed":
-        return "dot-primary";
-        case "Payment Received":
-          return "dot-primary";
+      case "Payment Received":
+        return "billed";
       case "Cancelled":
-        return "dot-danger";
+        return "canceled";
       default:
-        return "dot-default";
+        return "default";
     }
   };
 
@@ -252,67 +245,35 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
 
   return (
     <>
-      <div className="default-container ps-3 mt-3 bg-white">
-        <div className="d-flex flex-column col p-3 border-0">
-          {/* Status Tabs */}
-          <div className="d-flex align-items-center gap-3">
-            <button
-              className="btn btn-sm fw-bold px-3 font-color"
-              style={selectedStatus === "All" ? { backgroundColor: "#D9ECDB" } : null}
-              onClick={() => setSelectedStatus("All")}
-            >
-              All
-            </button>
-            <div
-              className="btn btn-sm fw-bold px-3 font-color"
-              onClick={() => setSelectedStatus("Pending")}
-              style={selectedStatus === "Pending" ? { backgroundColor: "#D9ECDB" } : null}
-            >
-              <span className="dot dot-pending"></span> Pending
-            </div>
-            <div
-              className="btn btn-sm fw-bold px-3 font-color"
-              onClick={() => setSelectedStatus("Ready to Bill")}
-              style={selectedStatus === "Ready to Bill" ? { backgroundColor: "#D9ECDB" } : null}
-            >
-              <span className="dot dot-success"></span> Ready to Bill
-            </div>
-            <div
-              className="btn btn-sm fw-bold px-3 font-color"
-              onClick={() => setSelectedStatus("BilledOrPayment")}
-              style={selectedStatus === "BilledOrPayment" ? { backgroundColor: "#D9ECDB" } : null}
-            >
-              <span className="dot dot-primary"></span> Billed & Payment Received
-            </div>
-            <div
-              className="btn btn-sm fw-bold px-3 font-color"
-              onClick={() => setSelectedStatus("Cancelled")}
-              style={selectedStatus === "Cancelled" ? { backgroundColor: "#D9ECDB" } : null}
-            >
-              <span className="dot dot-danger"></span> Cancelled
-            </div>
+      <div className="bl">
+        <div className="bl-bar">
+          <div className="bl-tabs">
+            {STATUS_TABS.map(([key, label, dot]) => (
+              <button
+                key={key}
+                type="button"
+                className={selectedStatus === key ? "active" : ""}
+                onClick={() => setSelectedStatus(key)}
+              >
+                {dot && <span className={`bl-dot ${dot}`} />}
+                {label}
+              </button>
+            ))}
           </div>
           {!showViewOnly && (
-            <div className="row">
-              <div className="col d-flex justify-content-end gap-2">
-                {canEditBill && (
-                  <button
-                    className="btn add-practice w-auto px-4"
-                    onClick={handleReadyClick}
-                  >
-                    Ready for Billing
-                  </button>
-                )}
-                <button
-                  className="btn add-practice w-auto px-5 "
-                  onClick={handleNavigate}
-                >
-                  Create Billing
+            <div className="bl-actions">
+              {canEditBill && (
+                <button type="button" className="bl-btn fill" onClick={handleReadyClick}>
+                  Ready for Billing
                 </button>
-              </div>
+              )}
+              <button type="button" className="bl-btn outline" onClick={handleNavigate}>
+                Create Billing
+              </button>
             </div>
           )}
-
+        </div>
+        <div>
           <div>
             <label className="rv-label-newpractice py-2">Date Range</label>
           </div>
@@ -342,12 +303,11 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
             </div>
           </div>
         </div>
-        <div>
+        <div className="bl-table">
           <DataTable
-            className="custom-data-table-billing"
             columns={columns}
             data={filteredData}
-            customStyles={customStylesBillingWithCpt}
+            customStyles={BILLING_TABLE_STYLES}
             progressPending={isLoading}
             responsive={true}
             sortIcon={<img loading="lazy" src={Sorticon} />}

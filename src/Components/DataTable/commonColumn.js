@@ -120,7 +120,7 @@ export const createColumns = (
   if (userType !== "coach") {
     columns.push({
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) => (
         <div>
           <CDropdown variant="" direction="dropstart">
@@ -259,7 +259,7 @@ export const createColumnsPatientUsefull = (handleDelete, handleEdit, type, user
   if (userType !== "coach") {
     columns.push({
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) => (
         <div>
           <CDropdown variant="" direction="dropstart">
@@ -520,7 +520,7 @@ export const createColumnsPatient = ({
     }]),
     {
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) =>
 
         <ActionCell
@@ -623,7 +623,7 @@ export const createColumnsPatientProvider = ({
     },
     {
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) => (
         <ActionCell
           tab={currentTab}
@@ -752,7 +752,7 @@ export const columnsApproved = ({
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <div>
         <CDropdown variant="" direction="dropstart">
@@ -850,7 +850,7 @@ export const columnsPending = ({ currentTab, handleApproveModal, navigateMypatie
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <ActionCell
         tab={currentTab}
@@ -913,7 +913,7 @@ export const columnsCoachPatient = [
 
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: () => (
       <div className="">
         <CDropdown variant="" direction="dropstart">
@@ -1046,7 +1046,7 @@ export const columnsUserList = ({
     },
     {
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) => (
         row?.status === "active" && (
           <div className="">
@@ -1138,7 +1138,7 @@ export const columnsMDNotes = ({
     },
     {
       name: "Action",
-      button: true,
+      center: true, compact: true, grow: 0,
       cell: (row) => (
         <CDropdown variant="" direction="dropstart">
           <CDropdownToggle size="sm">
@@ -1221,7 +1221,7 @@ export const columnsClinic = ({ funcNavigate, openEditClinic, handleUpdateClinic
 
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => {
       return <div className="">
         <CDropdown variant="" direction="dropstart">
@@ -1294,7 +1294,7 @@ export const columnsMonitoringHistory = ({ setDeleteModal, setRowData }) => [
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <CDropdown variant="" direction="dropstart">
         <CDropdownToggle size="sm">
@@ -1430,7 +1430,7 @@ export const columnsTask = ({ setDeleteModal, setRowData, handleEdit, navigateUs
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <div className="">
         <CDropdown variant="" direction="dropstart">
@@ -1474,6 +1474,78 @@ export const columnsTask = ({ setDeleteModal, setRowData, handleEdit, navigateUs
 
 //   return `${format(startDate, "MM/dd/yyyy")} - ${format(normalizedEndDate, "MM/dd/yyyy")}`;
 // };
+
+// Coach > Patient Info > "Assigned Task" table, per Figma (node 81:10629):
+// Task Name | Assigned On | Date | Status | Action.
+// Status: the server's `status` if it sends one, else Active while the task date is today or later.
+const isTaskActive = (row) => {
+  if (row?.status) return !/^in-?active$/i.test(String(row.status));
+  if (!row?.date) return true;
+  const d = new Date(row.date);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return d >= today;
+};
+
+export const columnsAssignedTask = ({ deleteModalTrue, openAssignedTaskCanva }) => [
+  {
+    name: "Task Name",
+    selector: (row) => row?.title || "",
+    cell: (row) => (
+      <span className="at-text" title={row?.title}>
+        {row?.title || row?.category_name || "-"}
+      </span>
+    ),
+    sortable: true,
+    sortField: "title",
+    width: "252px",
+  },
+  {
+    name: "Assigned On",
+    selector: (row) => (row?.assigned_on ? new Date(row.assigned_on).getTime() : 0),
+    cell: (row) => <span className="at-text">{row?.assigned_on ? formatDate(row.assigned_on, "MM/dd/yyyy") : "-"}</span>,
+    sortable: true,
+  },
+  {
+    name: "Date",
+    selector: (row) => (row?.date ? new Date(row.date).getTime() : 0),
+    cell: (row) => <span className="at-text">{row?.date ? formatDate(row.date, "MM/dd/yyyy") : "-"}</span>,
+    sortable: true,
+  },
+  {
+    name: "Status",
+    selector: (row) => (isTaskActive(row) ? 1 : 0),
+    cell: (row) =>
+      isTaskActive(row) ? (
+        <span className="at-status at-status--active">Active</span>
+      ) : (
+        <span className="at-status at-status--inactive">In-active</span>
+      ),
+    sortable: true,
+  },
+  {
+    name: "Action",
+    width: "88px",
+    center: true,
+    cell: (row) => (
+      <CDropdown variant="" direction="dropstart">
+        <CDropdownToggle size="sm" caret={false} className="at-action">
+          <FontAwesomeIcon icon={faEllipsis} rotation={90} style={{ color: "#484848" }} />
+        </CDropdownToggle>
+        <CDropdownMenu>
+          <CDropdownItem onClick={() => openAssignedTaskCanva(row)}>
+            <img loading="lazy" src={Edit} className="me-2" />
+            Edit
+          </CDropdownItem>
+          <CDropdownItem onClick={() => deleteModalTrue(row)}>
+            <img src={DeleteIcon} className="me-2" />
+            Delete
+          </CDropdownItem>
+        </CDropdownMenu>
+      </CDropdown>
+    ),
+  },
+];
 
 export const columnsTaskStatus = ({ deleteModalTrue, openAssignedTaskCanva }) => [
   {
@@ -1526,7 +1598,7 @@ export const columnsTaskStatus = ({ deleteModalTrue, openAssignedTaskCanva }) =>
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <div>
         <CDropdown variant="" direction="dropstart">
@@ -1601,7 +1673,7 @@ export const columnsClinicDetails = ({ setCloneUser, setFormData, setUpdateUser,
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <div className="">
         {row?.status === "active" || row?.status === "pending" ? <>
@@ -1773,7 +1845,7 @@ export const columnsClinicDetailAdmin = ({ setQuestionaryModal, setRowData, sort
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <div className="">
         <CDropdown variant="" direction="dropstart">
@@ -1932,7 +2004,7 @@ export const columnMyPatientNotes = ({ deleteModalTrue, setRowdata }) => [
   },
   {
     name: "Action",
-    button: true,
+    center: true, compact: true, grow: 0,
     cell: (row) => (
       <div className="">
         {row.docType === "notes" ?
@@ -2170,3 +2242,38 @@ export const EngagemenetFactorsColumns = () => [
     sortable: true,
   },
 ];
+// Coach > Patient Engagement (Figma): Medicine Report / Migraine Patterns / Weekly Insights tables.
+const wrapCell = (text) => (
+  <div title={text} style={{ whiteSpace: "normal", wordBreak: "break-word", padding: "6px 0" }}>{text}</div>
+);
+
+export const CoachEngagementMedicineColumns = () => {
+  // medicines[] { name, dose } -> "Sumatriptan - 50mg"
+  const medNames = (row) =>
+    (row?.medicines || []).map((m) => (m?.dose ? `${m?.name} - ${m.dose}` : m?.name)).filter(Boolean).join(", ") || "--";
+  return [
+    { name: "Date Logged", selector: (row) => (row?.log_date ? formatDateOnly(row.log_date, "MM/dd/yyyy") : "--"), sortable: true },
+    { name: "Medication Name", selector: medNames, cell: (row) => wrapCell(medNames(row)), sortable: true, grow: 2 },
+    { name: "Logged Reason", selector: (row) => row?.logged || "--", sortable: true },
+    { name: "Patient Reported Benefit", selector: (row) => row?.helpful || "--", sortable: true, minWidth: "200px" },
+  ];
+};
+
+export const CoachMigrainePatternColumns = () => [
+  { name: "Date Logged", selector: (row) => formatDate(row?.created_at, "MM/dd/yyyy"), sortable: true },
+  { name: "Factor", selector: (row) => row?.factor || "-", sortable: true },
+  { name: "Type", selector: (row) => row?.type || "-", sortable: true },
+  { name: "Influenced By", selector: (row) => row?.influence_by || "-", sortable: true },
+  { name: "Notes", selector: (row) => row?.note || "-", cell: (row) => wrapCell(row?.note || "-"), sortable: true, grow: 2 },
+];
+
+export const CoachWeeklyInsightColumns = () => {
+  const week = (row) =>
+    row?.week_start
+      ? `${formatDate(row.week_start, "MM/dd/yyyy")} - ${formatDate(row.week_end, "MM/dd/yyyy")}`
+      : "--";
+  return [
+    { name: "Week", selector: week, sortable: true, minWidth: "250px", maxWidth: "250px" },
+    { name: "Notes", selector: (row) => row?.notes || "--", cell: (row) => wrapCell(row?.notes || "--"), sortable: true, grow: 4 },
+  ];
+};

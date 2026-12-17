@@ -5,7 +5,7 @@ import { useSelector } from "react-redux";
 import Send from "../../../../assets/icons/chat.png";
 import { formatDate } from "../../../../utils/dateUtils";
 import { base_url } from "../../../../global/global";
-import { CSpinner } from "@coreui/react";
+import { ChatSkeleton } from "../../../../Components/Skeletons/Skeletons";
 import { useNotifications } from "../../../../Components/header/Notifications";
 
 const Communication = ({ state }) => {
@@ -289,9 +289,7 @@ const Communication = ({ state }) => {
 
 
             {isLoading ? (
-              <div className="flex-items-center my-5">
-                <CSpinner color="success" />
-              </div>
+              <ChatSkeleton />
             ) :
               (isEdit === "md" ? providerCoachMessages : patientCoachMessages).length > 0 ? (
                 <div style={{ maxHeight: "65vh", overflowY: "auto", paddingBottom: "80px" }}>

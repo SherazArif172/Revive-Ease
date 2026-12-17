@@ -210,7 +210,7 @@ const MonitoringHistory = ({ isLoadingPatientData, messageData, patientId, refet
       },
       {
         name: "Action",
-        button: true,
+        center: true, compact: true, grow: 0,
         cell: (row) => (
           <CDropdown variant="" direction="dropstart">
             <CDropdownToggle size="sm" caret={false}>

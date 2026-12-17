@@ -128,7 +128,7 @@ const CoachNote = ({ addCoachNoteModal, onclose, patientId, actorId, actorType }
               <div className="row ">
                 <div></div>
                 <div className="col">
-                  <label htmlfor="formGroupExampleInput" className="p-2">
+                  <label htmlFor="formGroupExampleInput" className="p-2">
                     Note *
                   </label>
                   <input

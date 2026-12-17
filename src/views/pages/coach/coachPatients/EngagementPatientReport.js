@@ -4,6 +4,15 @@ import chevronLeft from "../../../../assets/icons/chevron-left-orange.png";
 import chevronRight from "../../../../assets/icons/chevron-right-orange.png";
 import { formatDate } from "../../../../utils/dateUtils";
 
+const PILLS = [
+    ["overall", "Over All"],
+    ["pain", "Pain"],
+    ["mood", "Mood"],
+    ["sleep", "Sleep"],
+    ["migraine_days", "Migraine Days"],
+];
+const CATEGORY_KEY = { pain: "pain_score", mood: "mood_score", sleep: "sleep_score", migraine_days: "migraine_days" };
+
 const EngagementPatientReport = ({
     patientReport,
     handleClickPatientReport,
@@ -26,7 +35,11 @@ const EngagementPatientReport = ({
     getWeeklyRange,
     maxDate,
     patientCreatedAt,
-    showMigraineDays = false
+    showMigraineDays = false,
+    // "coach" = Coach > Patient Engagement Figma; default keeps the provider look.
+    variant,
+    // { count, series } from GET /migraine/progress; null when the shown period isn't covered.
+    migraineDays
 }) => {
     // Overall uses total_pain_score, which may be on a 0–10 or 0–100 scale.
     const overallSource = patientReport === "monthly" ? monthData : patientReport === "till_date" ? tillDateData : weeklyData;
@@ -77,6 +90,91 @@ const EngagementPatientReport = ({
             return transformed;
         });
     };
+
+    if (variant === "coach") {
+        const periodLabel = patientReport === "monthly"
+            ? formatDate(currentMonthDatePatient, "MMMM yyyy")
+            : patientReport === "till_date"
+                ? getTillDateRange()
+                : getWeeklyRange(currentWeekStartPatientReport);
+        const onPrev = patientReport === "monthly" ? handlePrevMonthPatientReport
+            : patientReport === "till_date" ? handlePrevFiveMonthPatientReport : handlePrevWeekPatientReport;
+        const onNext = patientReport === "monthly" ? handleNextMonthPatientReport
+            : patientReport === "till_date" ? handleNextFiveMonthPatientReport : handleNextWeekPatientReport;
+        const lineSource = patientReport === "monthly" ? dataLine : patientReport === "till_date" ? tillDateData : dataLineWeekly;
+        const xKey = patientReport === "till_date" ? "date" : "name";
+
+        // Pill count = entries logged (> 0) in the period shown.
+        const countOf = (category) => {
+            // Migraine Days comes only from the progress endpoint (current week / month).
+            if (category === "migraine_days") return migraineDays ? String(migraineDays.count).padStart(2, "0") : "--";
+            const rows = category === "overall" ? overallSource : transformDataForCategory(lineSource, category);
+            const key = category === "overall" ? "value" : CATEGORY_KEY[category];
+            const n = (rows || []).filter((r) => Number(r?.[key]) > 0).length;
+            return String(n).padStart(2, "0");
+        };
+
+        const isOverall = selectedCategory === "overall";
+        const isMigraineDays = selectedCategory === "migraine_days";
+        let chartData = isOverall ? (overallSource || []) : transformDataForCategory(lineSource, selectedCategory);
+        if (isMigraineDays) {
+            chartData = migraineDays ? chartData.map((row, i) => ({ ...row, migraine_days: migraineDays.series[i] })) : [];
+        }
+        // Migraine days are yes/no per day (1 = migraine day).
+        const yAxis = isOverall ? overallAxis
+            : isMigraineDays ? { domain: [0, 1], ticks: [0, 1] }
+                : { domain: [0, 10], ticks: [2, 4, 6, 8, 10] };
+        const axisTick = { fill: "#484848", fontSize: 12, fontWeight: 600, fontFamily: "Nunito Sans, sans-serif" };
+
+        return (
+            <div className="pe-report">
+                <div className="pe-row-between">
+                    <p className="pe-title">Patient report</p>
+                    <div className="pe-segment">
+                        {[["weekly", "Weekly"], ["monthly", "Monthly"], ["till_date", "Till Date"]].map(([key, label]) => (
+                            <button key={key} type="button" className={patientReport === key ? "active" : ""} onClick={() => handleClickPatientReport(key)}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div className="pe-pills">
+                    {PILLS.filter(([key]) => showMigraineDays || key !== "migraine_days").map(([key, label]) => (
+                        <button key={key} type="button" className={`pe-pill${selectedCategory === key ? " active" : ""}`} onClick={() => handleCategoryClick(key)}>
+                            <span>{label}</span>
+                            <span>{countOf(key)}</span>
+                        </button>
+                    ))}
+                </div>
+                <div className="pe-nav is-blue">
+                    <img loading="lazy" src={chevronLeft} onClick={onPrev} alt="Previous" />
+                    <span className="pe-nav-label">{periodLabel}</span>
+                    <img loading="lazy" src={chevronRight} onClick={onNext} alt="Next" />
+                </div>
+                <div>
+                    <div className="pe-area">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+                                <CartesianGrid stroke="#f2f2f2" />
+                                <XAxis dataKey={xKey} tick={axisTick} axisLine={false} tickLine={false} />
+                                <YAxis domain={yAxis.domain} ticks={yAxis.ticks} tick={axisTick} axisLine={false} tickLine={false} />
+                                <Tooltip />
+                                <Area
+                                    type="linear"
+                                    dataKey={isOverall ? "value" : CATEGORY_KEY[selectedCategory]}
+                                    name={isOverall ? "Overall Score" : PILLS.find(([k]) => k === selectedCategory)?.[1]}
+                                    stroke="none"
+                                    fill="#D3ECE4"
+                                    fillOpacity={1}
+                                />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <p className="pe-area-caption">Days</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <>

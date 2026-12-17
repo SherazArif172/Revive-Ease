@@ -10,11 +10,15 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import Vector from "../../../../assets/icons/arrow-down.png";
 import chevronLeft from "../../../../assets/icons/chevron-left.png";
 import chevronRight from "../../../../assets/icons/chevron-right.png";
-import { useGetPatientByIdQuery } from "../../../../redux/apis/allPatient_api";
+import { useGetMigraineProgressQuery, useGetPatientByIdQuery } from "../../../../redux/apis/allPatient_api";
+import { useGetBillingAssignedCptQuery, useMarkSessionsReadyToBillMutation } from "../../../../redux/apis/billing_api";
 import { extractGraphData, extractWeeklyGraphData, getCurrentWeekPatientReport, getDaysInMonthPatientReport, getTillDatePatientReport, renderCustomizedLabel } from "../../../../utils/PercentageHandler";
 import EngagementMedicineReport from "./EngagemenetMedicineReport";
 import EngagementFactors from "./EngagementFactors";
 import EngagementPatientReport from "./EngagementPatientReport";
+import EngagementWeeklyInsights from "./EngagementWeeklyInsights";
+import "./PatientEngagement.scss";
+import ConfirmPopup from "../../../../Components/Modal/ConfirmPopup";
 import { formatDate } from "../../../../utils/dateUtils";
 
 // Hours axis for the provider report: 0–10hr every 2hr (values are minutes),
@@ -56,7 +60,8 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
   };
 
   const today = new Date();
-  const [selected, setSelected] = useState("Daily");
+  // Coach Figma opens on Monthly (label = month name, e.g. "July").
+  const [selected, setSelected] = useState(isProviderReport ? "Daily" : "Monthly");
   const [lastDay, setLastDay] = useState(null);
   const [graphType, setGraphType] = useState("onmount");
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -85,6 +90,8 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
   const actorType = useSelector((state) => state?.user?.userType);
   const user_id = useSelector((state) => state?.user?.id);
   const [currentTab, setCurrentTab] = useState("Patient Report");
+  // Ready for billing: null | "confirm" | "success"
+  const [billingStep, setBillingStep] = useState(null);
 
   const syncFilterMonthAndYear = (dateObj) => {
     if (!dateObj || Number.isNaN(dateObj.getTime())) return;
@@ -719,6 +726,271 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
   const handleTabChange = (event, newValue) => {
     setCurrentTab(newValue);
   };
+
+  // ---- Coach page backend data -------------------------------------------------
+  const isMigrainePatient = /migraine/i.test(patientGraphData?.product || "");
+  const skipProgress = isProviderReport || !patientId || !isMigrainePatient;
+  // GET /migraine/progress?period=week|month -> migraine_days: { count, dates }, weekly_reports[]
+  const { data: weekProgressRes } = useGetMigraineProgressQuery({ patientId, period: "week" }, { skip: skipProgress });
+  const { data: monthProgressRes } = useGetMigraineProgressQuery({ patientId, period: "month" }, { skip: skipProgress });
+  const weekProgress = weekProgressRes?.data ?? weekProgressRes;
+  const monthProgress = monthProgressRes?.data ?? monthProgressRes;
+
+  const dayKey = (d) => {
+    const dt = new Date(d);
+    return `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`;
+  };
+  // Progress counts only cover the current week / month, so use them only when that period is on screen.
+  const isCurrentReportWeek = dayKey(currentWeekStartPatientReport) === dayKey(getCurrentWeekStart());
+  const isCurrentReportMonth =
+    currentMonthDatePatient.getMonth() === today.getMonth() && currentMonthDatePatient.getFullYear() === today.getFullYear();
+  const progressMigraine =
+    patientReport === "weekly" && isCurrentReportWeek ? weekProgress?.migraine_days
+      : patientReport === "monthly" && isCurrentReportMonth ? monthProgress?.migraine_days
+        : null;
+  // Chart = one point per day (1 = migraine day, from dates); pill = backend count
+  // (weekly reports can add days without dates, so count may exceed dates.length).
+  const migraineDays = (() => {
+    if (!progressMigraine) return null;
+    const dates = new Set((progressMigraine.dates || []).map(dayKey));
+    const rows = patientReport === "weekly" ? dataLineWeekly : dataLine;
+    const series = rows.map((row, i) => {
+      const date = patientReport === "weekly"
+        ? new Date(currentWeekStartPatientReport.getFullYear(), currentWeekStartPatientReport.getMonth(), currentWeekStartPatientReport.getDate() + i)
+        : new Date(currentMonthDatePatient.getFullYear(), currentMonthDatePatient.getMonth(), Number(row?.name));
+      return dates.has(dayKey(date)) ? 1 : 0;
+    });
+    return { count: Number(progressMigraine.count) || 0, series };
+  })();
+
+  // Weekly Insights: weekly_reports (period_start / period_end) from the progress endpoint.
+  // Weekly Insights: weekly_reports from the month progress response; text = `note`.
+  const weeklyInsights = (monthProgress?.weekly_reports || []).map((r) => ({
+    ...r,
+    week_start: r?.period_start,
+    week_end: r?.period_end,
+    notes: r?.note,
+  }));
+
+  // Ready for billing: mark this patient's Pending sessions as "Ready to Bill".
+  const { data: billingRes, refetch: refetchBillings } = useGetBillingAssignedCptQuery(
+    { patient_id: patientId, coach_id: user_id },
+    { skip: isProviderReport || !patientId || actorType !== "coach" }
+  );
+  const pendingSessionIds = (billingRes?.billingList || [])
+    .filter((row) => row?.status === "Pending")
+    .map((row) => row?._id)
+    .filter(Boolean);
+  const [markSessionsReady, { isLoading: markingReady }] = useMarkSessionsReadyToBillMutation();
+  const confirmReadyForBilling = async () => {
+    try {
+      await markSessionsReady({ sessionIds: pendingSessionIds, actorId: user_id, actorType }).unwrap();
+      setBillingStep("success");
+      refetchBillings();
+    } catch {
+      setBillingStep(null);
+    }
+  };
+
+  // Coach page follows the Coach > Patient Engagement Figma.
+  if (!isProviderReport) {
+    const now = new Date();
+    const loggedDays = new Set(
+      (patientGraphData?.loginHistory || []).map((d) => {
+        const dt = new Date(d?.date);
+        return `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`;
+      })
+    );
+    const dayState = ({ day, month, year }) => {
+      if (loggedDays.has(`${year}-${month}-${day}`)) return "is-logged";
+      const cell = new Date(year, month - 1, day);
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return cell > todayStart ? "is-future" : "is-missed";
+    };
+
+    const pieData = selected === "Daily" ? filteredDataGraphPerDay : selected === "Weekly" ? filteredDataGraphperWeek : filteredDataGraph;
+    const barData = selected === "Daily" ? dailyData : selected === "Weekly" ? weekData : monthDays;
+    const ticks = hourTicks(barData);
+    const axisTick = { fill: "#000", fontSize: 12, fontFamily: "Montserrat, sans-serif" };
+
+    const navLabel = selected === "Monthly"
+      ? formatDate(currentMonthDate, "MMMM")
+      : selected === "Weekly" ? getWeeklyRange(currentWeekStart) : formatDate(currentDateOfThisMonth);
+    const onPrev = selected === "Monthly" ? handlePrevMonth : selected === "Weekly" ? handlePrevWeek : handlePrevDate;
+    const onNext = selected === "Monthly" ? handleNextMonth : selected === "Weekly" ? handleNextWeek : handleNextDate;
+
+    const LEGEND = [["Learn", "#B15151"], ["Chill", "#ABA03B"], ["Track", "#293C7F"], ["Activity", "#3D7E63"]];
+    // Migraine-only parts (Migraine Days pill, Migraine Patterns tab) follow the patient's product.
+    const isMigraine = isMigrainePatient;
+    const factorsTab = isMigraine ? "Migraine Patterns" : "Factors";
+    const REPORT_TABS = ["Pain Report", "Medicine Report", factorsTab, "Weekly Insights"];
+    const reportTab = REPORT_TABS.includes(currentTab) ? currentTab : "Pain Report";
+
+    return (
+      <div className="pe">
+        {/* Login data */}
+        <div className="pe-card pe-login">
+          <div className="pe-row-between">
+            <p className="pe-title">Login data</p>
+            <DatePicker
+              selected={selectedDate}
+              onChange={(date) => { setSelectedDate(date); setGraphType("Login_data"); }}
+              showMonthYearPicker
+              minDate={minDate}
+              maxDate={maxDate}
+              onKeyDown={(e) => e.preventDefault()}
+              popperPlacement="bottom-end"
+              customInput={
+                <div className="pe-month-picker">
+                  <input value={selectedDate ? formatDate(selectedDate, "MMMM") : ""} readOnly />
+                  <img loading="lazy" src={Vector} alt="Select month" height={8} />
+                </div>
+              }
+            />
+          </div>
+          <div className="pe-days">
+            {numbers?.map((d) => (
+              <div key={`${d.day}-${d.month}`} className={`pe-day ${dayState(d)}`}>
+                <span>{d.day}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Total Time Spent on Revive */}
+        <div className="pe-card pe-time">
+          <div className="pe-row-between">
+            <p className="pe-title">Total Time Spent on Revive</p>
+            <div className="pe-segment">
+              {["Daily", "Weekly", "Monthly"].map((type) => (
+                <button key={type} type="button" className={selected === type ? "active" : ""} onClick={(e) => handleButtonClick(type, e)}>
+                  {type}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="pe-nav">
+            <img loading="lazy" src={chevronLeft} onClick={onPrev} alt="Previous" />
+            <span className="pe-nav-label">{navLabel}</span>
+            <img loading="lazy" src={chevronRight} onClick={onNext} alt="Next" />
+          </div>
+          <div className="pe-bar-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={barData} margin={{ top: 10, right: 0, left: -24, bottom: 0 }} barCategoryGap={selected === "Daily" ? "35%" : 6}>
+                <CartesianGrid horizontal vertical={false} stroke="#CBCBCB" strokeWidth={0.5} />
+                <XAxis dataKey="name" tick={axisTick} axisLine={false} tickLine={false} />
+                <YAxis
+                  ticks={ticks}
+                  domain={[0, ticks[ticks.length - 1]]}
+                  tickFormatter={(tick) => `${tick / 60}hr`}
+                  tick={axisTick}
+                  axisLine={{ stroke: "#CBCBCB" }}
+                  tickLine={false}
+                />
+                <Tooltip cursor={{ fill: "transparent" }} formatter={(v) => [formatMins(v), "Time"]} />
+                <Bar dataKey="mins" fill="#007E9E" radius={[6, 6, 0, 0]} maxBarSize={selected === "Daily" ? 180 : undefined} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="pe-pie">
+            <PieChart width={222} height={222}>
+              <Pie
+                data={pieData.length ? pieData : [{ name: "No Data", value: 1, fill: "#D3D3D3" }]}
+                cx="50%"
+                cy="50%"
+                labelLine={false}
+                label={pieData.length ? renderCustomizedLabel : false}
+                outerRadius={111}
+                dataKey="value"
+                stroke="none"
+                isAnimationActive={false}
+              />
+            </PieChart>
+            <div className="pe-legend">
+              {LEGEND.map(([name, color]) => (
+                <div key={name} className="pe-legend-item">
+                  <span className="pe-legend-swatch" style={{ background: color }} />
+                  {name}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Reports */}
+        <div className="pe-card pe-reports">
+          <div className="pe-tabs">
+            {REPORT_TABS.map((t) => (
+              <button key={t} type="button" className={reportTab === t ? "active" : ""} onClick={() => setCurrentTab(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {reportTab === "Pain Report" && (
+            <EngagementPatientReport
+              variant="coach"
+              showMigraineDays={isMigraine}
+              migraineDays={migraineDays}
+              state={patientData}
+              handleClickPatientReport={handleClickPatientReport}
+              patientReport={patientReport}
+              selectedCategory={selectedCategory}
+              monthData={monthData}
+              weeklyData={weeklyData}
+              tillDateData={tillDateData}
+              dataLine={dataLine}
+              dataLineWeekly={dataLineWeekly}
+              handlePrevMonthPatientReport={handlePrevMonthPatientReport}
+              handleNextMonthPatientReport={handleNextMonthPatientReport}
+              handlePrevFiveMonthPatientReport={handlePrevFiveMonthPatientReport}
+              handleNextFiveMonthPatientReport={handleNextFiveMonthPatientReport}
+              handleNextWeekPatientReport={handleNextWeekPatientReport}
+              handlePrevWeekPatientReport={handlePrevWeekPatientReport}
+              handleCategoryClick={handleCategoryClick}
+              getWeeklyRange={getWeeklyRange}
+              currentWeekStartPatientReport={currentWeekStartPatientReport}
+              currentMonthDatePatient={currentMonthDatePatient}
+              maxDate={maxDate}
+              patientCreatedAt={patientCreatedAt}
+            />
+          )}
+          {reportTab === "Medicine Report" && <EngagementMedicineReport patientData={patientGraphData} variant="coach" />}
+          {reportTab === factorsTab && <EngagementFactors patientData={patientGraphData} variant={isMigraine ? "coach" : undefined} />}
+          {reportTab === "Weekly Insights" && <EngagementWeeklyInsights rows={weeklyInsights} />}
+        </div>
+
+        <div className="pe-actions">
+          <span className="pe-actions-status">Following Program</span>
+          {actorType === "coach" && (
+            <button
+              type="button"
+              className="pe-actions-fill"
+              disabled={!pendingSessionIds.length || markingReady}
+              title={pendingSessionIds.length ? "" : "No pending sessions to mark"}
+              onClick={() => setBillingStep("confirm")}
+            >
+              Ready for billing
+            </button>
+          )}
+        </div>
+
+        <ConfirmPopup
+          visible={billingStep === "confirm"}
+          variant="orange"
+          message="Mark the selected Items as ready for billing?"
+          onCancel={() => setBillingStep(null)}
+          onConfirm={confirmReadyForBilling}
+        />
+        <ConfirmPopup
+          visible={billingStep === "success"}
+          mode="success"
+          variant="orange"
+          message="Selected items were successfully marked as ready for billing."
+          onCancel={() => setBillingStep(null)}
+        />
+      </div>
+    );
+  }
 
   return (
     <>

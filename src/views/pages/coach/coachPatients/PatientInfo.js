@@ -7,13 +7,12 @@ import React, { useEffect, useRef, useState } from "react";
 import DataTable from "../../../../Components/DataTable/DataTable";
 import DatePicker from "react-datepicker";
 import { useDispatch, useSelector } from "react-redux";
-import customStyles from "../../../../Components/DataTable/CustomStyle";
-import { columnsTaskStatus } from "../../../../Components/DataTable/commonColumn";
+import { columnsAssignedTask } from "../../../../Components/DataTable/commonColumn";
 import DeleteModal from "../../../../Components/Modal/DeleteModal";
 import Appointment from "../../../../assets/icons/appointment.png";
 import Dateicon from "../../../../assets/icons/calendar-new.png";
 import Addbutton from "../../../../assets/icons/plusorange.png";
-import Sorticon from "../../../../assets/icons/sort.png";
+import Sorticon from "../../../../assets/icons/figma/sort.svg";
 import { useDeleteTaskMutation } from "../../../../redux/apis/patient_coach_api";
 import { useUpdateRoleMutation } from "../../../../redux/apis/role_api";
 import { convertLocalDateToUTC, formatDate, formatDateOnly } from "../../../../utils/dateUtils";
@@ -29,7 +28,40 @@ import { base_url } from "../../../../global/global";
 import { setBillingTab } from "../../../../redux/reducers/billingReducer";
 import CoachNote from "./CoachNote";
 import InitialDetails from "./InitialDetails";
+import Skeleton from "@mui/material/Skeleton";
+import { toScoreList } from "../../../../utils/PercentageHandler";
 import { resolveAvatar } from "../../../../utils/avatar";
+
+// Assigned Task table (Figma 81:10629): blue header, 14px medium text, light row dividers.
+const assignedTaskStyles = {
+  table: { style: { backgroundColor: "#fff" } },
+  headRow: {
+    style: { backgroundColor: "#007e9e", minHeight: "50px", paddingLeft: "16px", paddingRight: "16px", borderBottom: "none" },
+  },
+  headCells: {
+    style: {
+      padding: "14px 12px",
+      color: "#fff",
+      fontSize: "14px",
+      fontWeight: 500,
+      lineHeight: 1.5,
+      borderRight: "0.5px solid #fff",
+      "&:last-of-type": { borderRight: "none" },
+    },
+  },
+  rows: {
+    style: {
+      minHeight: "50px",
+      paddingLeft: "16px",
+      paddingRight: "16px",
+      fontSize: "14px",
+      fontWeight: 500,
+      backgroundColor: "#fff",
+      "&:not(:last-of-type)": { borderBottom: "1px solid #e4e4e4" },
+    },
+  },
+  cells: { style: { padding: "10px 12px" } },
+};
 
 const PatientInfo = ({
   showViewOnly,
@@ -74,6 +106,19 @@ const PatientInfo = ({
   const patientDatas = useSelector(
     (state) => state?.allPatients?.patient?.patientData
   );
+
+  // Migraine App patients: show the Migraine Score instead of the Pain Score.
+  const isMigraine = /migraine/i.test(patientDatas?.product || "");
+  const migraineScores = toScoreList(patientDatas?.migraine_score);
+  const scoreTitle = isMigraine ? "Migraine Score" : "Pain Score";
+  const initialScore = isMigraine ? migraineScores[migraineScores.length - 1]?.value : InitialPainScore;
+  const currentScore = isMigraine ? migraineScores[0]?.value : currentPainScore;
+  const lastScore = isMigraine ? migraineScores[1]?.value : lastPainScore;
+  // "Calculated on": date of the last score, or of the latest one when there's only one entry.
+  const painList = toScoreList(patientDatas?.total_pain_score);
+  const lastScoreDate = isMigraine
+    ? migraineScores[1]?.date || migraineScores[0]?.date
+    : lastPainScoreDate || painList[0]?.date;
 
   const onClose = () => {
     setImgCrop(null);
@@ -343,51 +388,61 @@ const PatientInfo = ({
     setRowEditData(row);
   };
 
-  const columns = columnsTaskStatus({ deleteModalTrue, openAssignedTaskCanva });
+  const columns = columnsAssignedTask({ deleteModalTrue, openAssignedTaskCanva });
   const [openPicker, setOpenPicker] = useState(false);
+  // Loading, or the store still holds the previously opened patient.
+  const infoLoading = !!getAllPatientIsLoading || (!!patientId && state?._id !== patientId);
+  const Sk = ({ w = "60%", h = 18, ...rest }) => (
+    <Skeleton variant="rounded" width={w} height={h} sx={{ bgcolor: "#E4E8EB" }} {...rest} />
+  );
 
   return (
     <>
-      <div className="default-container ps-3 mt-3  bg-white">
+      <div className="default-container mt-3 bg-white coach-pinfo">
         <div className="new-container">
-          <div className="row g-2">
-            <div className="col-md-6 col-sm-6">
-              <div className="p-3 patient-info-container h-100">
-                <div className="fw-bold mb-2">Pain Score</div>
-                <div className="d-flex justify-content-between">
-                  <div>
-                    <div>
-                      Initial Score: <span className="font-theme-color">{InitialPainScore ?? 0}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div>
-                      Current Score: <span className="font-theme-color">{currentPainScore ?? 0}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div>
-                      Last Score: <span className="font-theme-color">{lastPainScore ?? 0}</span>
-                    </div>
-                    <small className="text-muted">
-                      {lastPainScoreDate ? (
-                        <>
-                          Calculated on:{" "}
-                          {formatDate(lastPainScoreDate, "MM/dd/yyyy")}
-                        </>
-                      ) : null}
-                    </small>
+          <div className="pi-cards">
+            <div className="pi-card pi-card--score">
+              <div className="pi-card-title">{infoLoading ? <Sk w={140} h={22} /> : scoreTitle}</div>
+              {infoLoading ? (
+                <div className="pi-scores">
+                  <Sk w={150} h={22} />
+                  <Sk w={150} h={22} />
+                  <div className="pi-score-col">
+                    <Sk w={130} h={22} />
+                    <Sk w={160} h={14} className="mt-2" />
                   </div>
                 </div>
+              ) : (
+              <div className="pi-scores">
+                <div className="pi-score">
+                  <span className="pi-score-label">Initial Score:</span>
+                  <span className="pi-score-value">{initialScore ?? 0}</span>
+                </div>
+                <div className="pi-score">
+                  <span className="pi-score-label">Current Score:</span>
+                  <span className="pi-score-value">{currentScore ?? 0}</span>
+                </div>
+                <div className="pi-score-col">
+                  <div className="pi-score">
+                    <span className="pi-score-label">Last Score:</span>
+                    <span className="pi-score-value">{lastScore ?? 0}</span>
+                  </div>
+                  <small className="pi-score-date">
+                      {lastScoreDate ? (
+                        <>
+                          Calculated on:{" "}
+                          {formatDate(lastScoreDate, "MM/dd/yyyy")}
+                        </>
+                      ) : null}
+                  </small>
+                </div>
               </div>
+              )}
             </div>
 
-            <div className="col-md-3 col-sm-6">
-              <div className="p-3 patient-info-container" style={{ height: "125px" }}>
-                <div className="fw-bold d-flex justify-content-between align-items-center">
-                  <div className="fw-bold">Next Appointment</div>
+            <div className="pi-card pi-card--side">
+                <div className="d-flex justify-content-between align-items-center">
+                  <div className="pi-card-title">Next Appointment</div>
                   {actorType === "coach" && (
                     <img
                       loading="lazy"
@@ -400,12 +455,15 @@ const PatientInfo = ({
                   )}
                 </div>
 
-                <div className="pt-1 d-flex align-items-center">
+                {infoLoading ? (
+                  <div className="pi-date"><Sk w={130} h={22} /></div>
+                ) : (
+                <div className="pi-date">
                   <img
                     loading="lazy"
                     src={Dateicon}
                     alt="Date Icon"
-                    height={18}
+                    height={16}
                     className="me-2"
                   />
 
@@ -430,6 +488,7 @@ const PatientInfo = ({
                     }
                   />
                 </div>
+                )}
                 {tempDate && (
                   <div className="d-flex justify-content-end mt-2">
                     <button
@@ -440,20 +499,18 @@ const PatientInfo = ({
                     </button>
                   </div>
                 )}
-              </div>
             </div>
 
-            <div className="col-md-3 col-sm-6">
-              <div className="p-3 patient-info-container h-100">
-                <div className="fw-bold mb-2">Last Active on</div>
-                <div className="d-flex align-items-center">
-                  {state?.lastLoginDate && (
+            <div className="pi-card pi-card--side">
+                <div className="pi-card-title">Last Active on</div>
+                <div className="pi-date">
+                  {infoLoading ? <Sk w={190} h={22} /> : state?.lastLoginDate && (
                     <>
                       <img
                         loading="lazy"
                         src={Dateicon}
                         alt="Date Icon"
-                        height={18}
+                        height={16}
                         className="me-2"
                       />
                       <span className="text-truncate">
@@ -462,146 +519,56 @@ const PatientInfo = ({
                     </>
                   )}
                 </div>
-              </div>
             </div>
           </div>
         </div>
 
-        <hr />
+        <hr className="pi-divider" />
         <div className="">
           <TabContext value={currentTab}>
             <Box>
               <TabList
-                className=""
+                className="pi-subtabs"
                 onChange={handleTabChange}
                 aria-label="lab API tabs example"
               >
-                <Tab label="Basic Info" value="Basic Info" />
+                <Tab label="Basic Details" value="Basic Info" />
                 <Tab label="Initial Details" value="Initial Details" />
               </TabList>
             </Box>
             <TabPanel value="Basic Info">
-              <div className="card-wrapper  mt-3">
-                <div className="row">
-                  <div className="col-12 col-md-6">
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Name
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientData?.first_name || patientData?.last_name
-                          ? `${patientData?.last_name || ""} ${patientData?.middle_name || ""
-                            } ${patientData?.first_name || ""}`.trim()
-                          : "-"}
-                      </div>
+              {(() => {
+                const p = patientDatas || {};
+                const address = [p.address_line_1, p.address_line2 || p.address_line_2, p.city, p.state, p.zip_code]
+                  .filter(Boolean)
+                  .join(", ");
+                const prov = p.provider || {};
+                const providerName = [prov.title, prov.first_name, prov.middle_name, prov.last_name]
+                  .filter(Boolean)
+                  .join(" ");
+                const Row = ({ label, value }) => (
+                  <div className="bd-row">
+                    <span className="bd-label">{label}</span>
+                    <span className="bd-value">{infoLoading ? <Sk w="70%" /> : value || "-"}</span>
+                  </div>
+                );
+                return (
+                  <div className="basic-details mt-3">
+                    <div className="bd-col">
+                      <Row label="First name" value={p.first_name} />
+                      <Row label="Last name" value={p.last_name} />
+                      <Row label="Gender" value={p.gender} />
+                      <Row label="Email" value={p.email} />
+                      <Row label="Occupation" value={p.occupation} />
                     </div>
-
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Gender
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientDatas?.gender
-                          ? patientDatas?.gender.charAt(0).toUpperCase() +
-                          patientDatas?.gender.slice(1)
-                          : "-"}
-                      </div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Email
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientDatas?.email ? patientDatas?.email : "-"}
-                      </div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Insurance
-                      </label>
-                      <div className="text-truncate col-7">{`${patientDatas?.insurance ? patientDatas?.insurance : "-"
-                        }`}</div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Approved on
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientDatas?.approved_at
-                          ? formatDate(
-                            patientDatas?.approved_at,
-                            "MM/dd/yyyy"
-                          )
-                          : "-"}
-                      </div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Diagnosis
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientDatas?.diagnosis}
-                      </div>
+                    <div className="bd-col">
+                      <Row label="Phone number" value={p.cell_number} />
+                      <Row label="Address" value={address ? `${address}, United States` : ""} />
+                      <Row label="Provider Name" value={providerName} />
                     </div>
                   </div>
-
-                  <div className="col-12 col-md-6">
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Phone Number
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientDatas?.cell_number
-                          ? patientDatas?.cell_number
-                          : "-"}
-                      </div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Address
-                      </label>
-                      <div className="text-truncate col-7">
-                        {patientDatas?.address_line_1
-                          ? patientDatas?.address_line_1
-                          : "-"}
-                      </div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Provider Name
-                      </label>
-                      <div className="text-truncate col-7">
-                        {`${patientDatas?.provider?.last_name
-                          ? patientDatas?.provider?.last_name
-                          : "-"
-                          } ${patientDatas?.provider?.middle_name
-                            ? patientDatas?.provider?.middle_name
-                            : ""
-                          } ${patientDatas?.provider?.first_name
-                            ? patientDatas?.provider?.first_name
-                            : ""
-                          }`}
-                      </div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Date of birth
-                      </label>
-                      <div className="text-truncate col-7">{`${patientDatas?.date_of_birth
-                        ? patientDatas?.date_of_birth
-                        : ""
-                        }`}</div>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <label className="label-headerinfo col-5 col-md-4 col-lg-3 ps-2 py-1">
-                        Occupation
-                      </label>
-                      <div className="text-truncate col-7">{`${patientDatas?.occupation ? patientDatas?.occupation : ""
-                        }`}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
             </TabPanel>
 
             <TabPanel value="Initial Details">
@@ -610,16 +577,14 @@ const PatientInfo = ({
           </TabContext>
         </div>
 
-        <hr className="my-0  my-3" />
-        <div className="main-container mt-4">
+        <hr className="pi-divider" />
+        <div className="main-container pi-tasks">
           {!showViewOnly && (
-            <div className="d-flex justify-content-between">
+            <div className="d-flex justify-content-between align-items-center pi-tasks-head">
               <div>
-                <h6>
-                  <strong>Assigned Task</strong>
-                </h6>
+                <h6 className="pi-tasks-title">Assigned Task</h6>
               </div>
-              <div className="d-flex flex-wrap align-items-center justify-content-between mx-2">
+              <div className="d-flex flex-wrap align-items-center justify-content-end pi-tasks-actions">
                 <div className="ms-2 mb-2 d-flex ">
                   <button
                     className="add-button-orange-order w-auto px-3 "
@@ -693,18 +658,14 @@ const PatientInfo = ({
             </div>
           )}
 
-          <div className="mt-2">
-            <div>
+          <div>
+            <div className="at-table">
               <DataTable
                 columns={columns}
                 data={state?.assignedTask}
                 progressPending={getAllPatientIsLoading}
-                customStyles={customStyles}
-                sortIcon={
-                  <>
-                    <img loading="lazy" src={Sorticon} />
-                  </>
-                }
+                customStyles={assignedTaskStyles}
+                sortIcon={<img loading="lazy" src={Sorticon} alt="" width={16} height={16} />}
               />
               {totalAssignTasks?.totalRecords > 0 ? (
                 <div

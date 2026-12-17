@@ -1,192 +1,174 @@
-import { CModal, CModalBody, CModalTitle } from "@coreui/react";
+// Coach > Patient > "Assign Journey" bottom sheet — layout per Figma node 81:15672.
+// Same sheet styles as "Assign New Task" (AddPatient.scss + AssignNewTaskCoach.scss).
 import React, { useEffect, useState } from "react";
-import { useGetAllTemplateQuery } from "../../../../redux/apis/patient_coach_api";
-import { useSelector } from "react-redux";
-import { useUpdateClinicUserMutation } from "../../../../redux/apis/clinic_api";
-import { toast } from "react-toastify";
+import { COffcanvas } from "@coreui/react";
 import DatePicker from "react-datepicker";
-import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
+import "react-datepicker/dist/react-datepicker.css";
+import { useSelector } from "react-redux";
+import { toast } from "react-toastify";
+import { useGetAllTemplateQuery } from "../../../../redux/apis/patient_coach_api";
+import { useUpdateClinicUserMutation } from "../../../../redux/apis/clinic_api";
 import { convertLocalDateToUTC } from "../../../../utils/dateUtils";
+import { RangeInput as DateInput } from "./AssignNewTaskCoach";
+import CloseIcon from "../../../../assets/icons/figma/close-circle.svg";
+import ChevronDown from "../../../../assets/icons/figma/chevron-down.svg";
+import "../../admin/patients/AddPatient.scss";
+import "./AssignNewTaskCoach.scss";
 
-const AssignModal = ({ onClose, assignTemplateCanva, refetch }) => {
-  const templateList = useSelector((state) => state?.allCoach?.template?.data);
-  const patientId = useSelector(
-    (state) => state?.allPatients?.patient?.patientData?._id
-  );
+const selectStyle = { backgroundImage: `url(${ChevronDown})` };
+
+// Today at noon, so the same calendar day is sent in every timezone.
+const todayNoon = () => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  return d;
+};
+
+const AssignModal = ({ onClose, assignTemplateCanva, refetch, patientId: patientIdProp }) => {
+  const storedPatientId = useSelector((state) => state?.allPatients?.patient?.patientData?._id);
+  const patientId = patientIdProp || storedPatientId;
   const actorType = useSelector((state) => state.user?.userType);
   const actorId = useSelector((state) => state.user?.id);
-  const [templateId, setTemplateId] = useState(null);
-  const [btnDisabled, setBtnDisabled] = useState(false);
+  const templateListStore = useSelector((state) => state?.allCoach?.template?.data);
 
-  const [errMsg, setErrMsg] = useState("");
-  const [templateDate, setTemplateDate] = useState(() => {
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
-    return today;
-  });
+  const [templateId, setTemplateId] = useState("");
+  const [templateDate, setTemplateDate] = useState(todayNoon);
+  const [errors, setErrors] = useState({});
 
+  const { data: templatesRes, isFetching: templatesLoading } = useGetAllTemplateQuery(
+    { page: 1, rowsPerPage: 100, patient_id: patientId, actorId, actorType },
+    { skip: !patientId }
+  );
+  const templateList = templatesRes?.data || templateListStore || [];
 
-  // eslint-disable-next-line no-unused-vars
-  const { data: taskTamplates } = useGetAllTemplateQuery({
-    page: 1,
-    rowsPerPage: 100,
-    patient_id: patientId,
-    actorId: actorId,
-    actorType: actorType
-  }, {
-    refetchOnMountOrArgChange: false,
-  });
-  const [
-    updateTemplate,
-    {
-      isSuccess: updateUserRoleSuccess,
-      isLoading: updateTemplateLoading,
-      isError: updateTemplateError,
-    },
-  ] = useUpdateClinicUserMutation();
+  const [updateTemplate, { isLoading }] = useUpdateClinicUserMutation();
 
-  const modalClose = () => {
+  // Fresh form each time the sheet opens.
+  useEffect(() => {
+    if (assignTemplateCanva) {
+      setTemplateId("");
+      setTemplateDate(todayNoon());
+      setErrors({});
+    }
+  }, [assignTemplateCanva]);
+
+  const close = () => {
+    setErrors({});
     onClose();
-    setTemplateDate(null);
   };
 
-  useEffect(() => {
-    if (updateUserRoleSuccess) {
-      setBtnDisabled(false);
-      modalClose();
-      refetch();
-      toast?.success("Journey task assigned successfully!");
-      setTemplateDate(null);
-    }
-    if (updateTemplateLoading) {
-      setBtnDisabled(true);
-    }
-    if (updateTemplateError) {
-      setBtnDisabled(false);
-    }
-  }, [updateUserRoleSuccess, updateTemplateLoading, updateTemplateError]);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const next = {};
+    if (!templateId) next.templateId = "Please select a journey";
+    if (!templateDate) next.date = "Please select a start date";
+    setErrors(next);
+    if (Object.keys(next).length) return;
 
-  const handleSubmit = () => {
-    if (!templateId || !templateDate) {
-      setErrMsg("Please select both a template and a date.");
-      setTimeout(() => {
-        setErrMsg("");
-      }, 3000);
-      return; // Stop execution
-    }
-
-    // Convert local date to UTC for backend (date-only, no time)
+    // Date only (no time) in UTC, as before.
     const utcDateString = convertLocalDateToUTC(templateDate, false);
-    
     if (!utcDateString) {
-      setErrMsg("Invalid date selected.");
-      setTimeout(() => {
-        setErrMsg("");
-      }, 3000);
+      setErrors({ date: "Invalid date selected." });
       return;
     }
 
-    const payload = {
-      assignedTemplate: {
-        template_id: templateId,
-        date: utcDateString, // UTC ISO string
-        actorId: actorId,
-        actorType: actorType
-      },
-    };
-
-    updateTemplate({ updateData: payload, userId: patientId });
+    try {
+      await updateTemplate({
+        userId: patientId,
+        updateData: {
+          assignedTemplate: { template_id: templateId, date: utcDateString, actorId, actorType },
+        },
+      }).unwrap();
+      toast.success("Journey task assigned successfully!");
+      refetch?.();
+      close();
+    } catch (err) {
+      toast.error(err?.data?.message || "Unable to assign the journey.");
+    }
   };
 
+  const placeholder = templatesLoading
+    ? "Loading..."
+    : templateList.length
+      ? "Select Journey"
+      : "No Journey Found";
+
   return (
-    <>
-      <CModal
-        alignment="center"
-        visible={assignTemplateCanva}
-        size="md"
-        onClose={modalClose}
-        backdrop={true}
-      >
-        <div className="d-flex justify-content-center CModalHeader">
-          <CModalTitle className="text-white">
-            Assign Journey Template
-          </CModalTitle>
+    <COffcanvas
+      className="add-patient-sheet assign-task-sheet"
+      placement="bottom"
+      backdrop="static"
+      visible={assignTemplateCanva}
+      onHide={close}
+    >
+      <div className="ap-inner">
+        <div className="ap-handle" />
+        <div className="ap-head">
+          <p className="ap-title">Assign Journey</p>
+          <button type="button" className="ap-close" aria-label="Close" onClick={close}>
+            <img src={CloseIcon} alt="" />
+          </button>
         </div>
-        <CModalBody className="main-modal-body">
 
-
-          <div style={{ width: "400px" }}>
-            {errMsg ? (
-              <span
-                className="mt-4 ml-5 text-center rg-err"
-                style={{ fontSize: 14 }}
+        <form className="ap-form" onSubmit={handleSubmit} noValidate>
+          <div className="ap-row">
+            <div className="ap-field">
+              <p className="ap-label">Journey</p>
+              <select
+                className="ap-input"
+                style={selectStyle}
+                value={templateId}
+                onChange={(e) => {
+                  setTemplateId(e.target.value);
+                  setErrors((p) => ({ ...p, templateId: null }));
+                }}
               >
-                {errMsg}
-              </span>
-            ) : (
-              ""
-            )}
-            <div className="text-start">
-
-              <div className="my-3">
-                <label className="rv-label-newpractice py-2">
-                  Select Template *
-                </label>
-
-                <select
-                  className="form-select form-control-input"
-                  onChange={(e) => setTemplateId(e.target.value)}
-                >
-                  <option value=""> {templateList?.length > 0 ? "Select Template" : "No Template Found"}</option>
-                  {/* {step 3} */}
-                  {templateList?.map((task, index) => {
-                    return (
-                      <option key={index} value={task?._id}>
-                        {task?.template_name}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-              <div className="form-group has-search-right">
-                <label className="rv-label-newpractice py-2 ">Date *</label>
-
-                <DatePicker
-                  customInput={<BlockKeyboardInput />}
-                  className="form-control input-dt shadow"
-                  onChange={(date) => {
-                    if (!date) {
-                      setTemplateDate(null);
-                      return;
-                    }
-                    const normalizedDate = new Date(date);
-                    normalizedDate.setHours(12, 0, 0, 0); // keep same calendar day across timezones
-                    setTemplateDate(normalizedDate);
-                  }}
-                  selected={templateDate}
-                  dateFormat="MM/dd/yyyy"
-                  placeholderText="Select Date"
-                  minDate={new Date()}
-                />
-              </div>
+                <option value="">{placeholder}</option>
+                {templateList.map((t) => (
+                  <option key={t?._id} value={t?._id}>
+                    {t?.template_name}
+                  </option>
+                ))}
+              </select>
+              {errors.templateId && <p className="ap-error">{errors.templateId}</p>}
             </div>
 
-            <div className="d-flex justify-content-center col-md-12 py-3">
-              <button className="modal-close" onClick={modalClose}>
-                Close
-              </button>
-              <button
-                className="modal-assign  ms-3 "
-                disabled={btnDisabled === true}
-                onClick={handleSubmit}
-              >
-                Assign
-              </button>
+            <div className="ap-field">
+              <p className="ap-label">Start Date *</p>
+              <DatePicker
+                selected={templateDate}
+                minDate={new Date()}
+                onChange={(date) => {
+                  if (!date) {
+                    setTemplateDate(null);
+                    return;
+                  }
+                  const d = new Date(date);
+                  d.setHours(12, 0, 0, 0); // keep same calendar day across timezones
+                  setTemplateDate(d);
+                  setErrors((p) => ({ ...p, date: null }));
+                }}
+                dateFormat="MM/dd/yyyy"
+                placeholderText="Select start date"
+                customInput={<DateInput />}
+                wrapperClassName="ant-range-wrap"
+                popperPlacement="top-end"
+                portalId="ant-datepicker-portal"
+                popperClassName="ant-datepicker-popper"
+              />
+              {errors.date && <p className="ap-error">{errors.date}</p>}
             </div>
           </div>
-        </CModalBody>
-      </CModal>
-    </>
+
+          <div className="ap-actions">
+            <button type="button" className="ap-cancel" onClick={close}>Cancel</button>
+            <button type="submit" className="ap-submit" disabled={isLoading}>
+              {isLoading ? "Assigning..." : "Assign"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </COffcanvas>
   );
 };
 

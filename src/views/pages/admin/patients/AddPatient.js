@@ -3,7 +3,7 @@ import { COffcanvas } from "@coreui/react";
 import { State, City } from "country-state-city";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { useAddClinicUserMutation } from "../../../../redux/apis/clinic_api";
+import { useAddClinicUserMutation, useGetAllClinicQuery } from "../../../../redux/apis/clinic_api";
 
 import {
   usAutomaticCalidation,
@@ -37,6 +37,7 @@ const EMPTY_FORM = {
   city: "",
   state: "",
   zipCode: "",
+  clinicId: "",
 };
 
 const validateField = (name, value) => {
@@ -76,6 +77,13 @@ const AddPatient = ({ visible, setVisible, refetch, onAdded }) => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [addPatient, { isLoading }] = useAddClinicUserMutation();
+  // Coaches aren't tied to one clinic, so they pick the patient's clinic from a list.
+  const isCoach = actorType === "coach";
+  const { data: clinicsRes } = useGetAllClinicQuery(
+    { page: 1, rowsPerPage: 1000, sortBy: "clinic_name", sortOrder: "asc", revive_admin_id: actorId },
+    { skip: !isCoach || !visible }
+  );
+  const clinicOptions = clinicsRes?.data || [];
 
   const usStates = State.getStatesOfCountry("US");
   const cities = form.state ? City.getCitiesOfState("US", form.state) : [];
@@ -102,10 +110,11 @@ const AddPatient = ({ visible, setVisible, refetch, onAdded }) => {
       const err = validateField(k, form[k]);
       if (err) nextErrors[k] = err;
     });
+    if (isCoach && !form.clinicId) nextErrors.clinicId = "Please select a clinic";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
-    const clinicId = profileData?.clinic_id || loginUserData?.clinic_id;
+    const clinicId = isCoach ? form.clinicId : profileData?.clinic_id || loginUserData?.clinic_id;
     if (actorType !== "admin" && actorType !== "sub admin" && !clinicId) {
       toast.error("Clinic ID not found for your account. Please log in again.");
       return;
@@ -126,6 +135,20 @@ const AddPatient = ({ visible, setVisible, refetch, onAdded }) => {
         zip_code: form.zipCode,
         userType: "patient",
         ...(clinicId ? { clinic_id: clinicId } : {}),
+        // Coach adding a patient: assign it to that coach (the coach's list is filtered by coach id).
+        // Backend reads it as personalInfo.coach (also sent flat for older handlers).
+        ...(isCoach
+          ? {
+              coach: actorId,
+              personalInfo: {
+                first_name: form.firstName.trim(),
+                last_name: form.lastName.trim(),
+                email: form.email.trim(),
+                cell_number: form.cellNumber,
+                coach: actorId,
+              },
+            }
+          : {}),
         actorId,
         actorType,
       }).unwrap();
@@ -159,6 +182,33 @@ const AddPatient = ({ visible, setVisible, refetch, onAdded }) => {
         </div>
 
         <form className="ap-form" onSubmit={handleSubmit} noValidate>
+          {isCoach && (
+            <div className="ap-row">
+              <div className="ap-field">
+                <Label text="Clinic" required />
+                <select
+                  className="ap-input"
+                  style={selectStyle}
+                  name="clinicId"
+                  value={form.clinicId}
+                  onChange={(e) => {
+                    const { value } = e.target;
+                    setForm((prev) => ({ ...prev, clinicId: value }));
+                    setErrors((prev) => ({ ...prev, clinicId: value ? null : "Please select a clinic" }));
+                  }}
+                >
+                  <option value="" disabled hidden>Select clinic</option>
+                  {clinicOptions.map((c) => (
+                    <option key={c?._id || c?.clinic_id} value={c?.clinic_id}>
+                      {c?.clinic_name}
+                    </option>
+                  ))}
+                </select>
+                {err("clinicId")}
+              </div>
+            </div>
+          )}
+
           <div className="ap-row">
             <div className="ap-field">
               <Label text="First Name" required />

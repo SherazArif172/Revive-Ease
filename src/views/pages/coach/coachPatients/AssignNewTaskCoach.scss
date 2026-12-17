@@ -1,0 +1,38 @@
+// Assign New Task — Figma node 81:15560. Base sheet styles come from AddPatient.scss.
+.offcanvas.add-patient-sheet.assign-task-sheet {
+  .ap-row { align-items: flex-start; }
+
+  .ap-input:disabled { background-color: #fff; opacity: 0.6; cursor: not-allowed; }
+
+  .ant-range-wrap { width: 100%; display: block; }
+  .ant-range {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ant-range-value,
+  .ant-range-placeholder {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: #626262;
+  }
+  .ant-range-placeholder { color: #9a9a9a; }
+
+  @media (max-width: 767px) {
+    .ap-row { flex-direction: column; }
+    .ap-field { width: 100%; }
+  }
+}
+
+// Calendar is portaled to <body>; keep it above the bottom sheet (z-index 1045).
+.ant-datepicker-popper { z-index: 2000 !important; }

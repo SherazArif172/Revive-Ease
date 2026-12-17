@@ -1227,8 +1227,6 @@ input.valid {
 }
 
 .clinic-title-canva {
-  width: Hug (167px) px;
-  height: Hug (26px) px;
   padding: 4px 8px 4px 8px;
   gap: 10px;
   border-radius: 4px;
@@ -1533,12 +1531,9 @@ hr.my-0 {
   border: none !important;
   background-color: #ffffff;
   font-weight: 600;
-  width: Hug (89px) px;
-  height: Fixed (36px) px;
   padding: 6px 16px;
   gap: 8px;
   border-radius: 8px;
-  opacity: 0px;
   border: 1px solid #F88200 !important;
 }
 
@@ -1547,12 +1542,9 @@ hr.my-0 {
   border: none !important;
   background-color: #f88200;
   font-weight: 600;
-  width: Hug (89px) px;
-  height: Fixed (36px) px;
   padding: 6px 16px;
   gap: 8px;
   border-radius: 8px;
-  opacity: 0px;
   box-shadow: 2px 3px 4px 0px #00000014;
 }
 
@@ -1637,7 +1629,6 @@ ul li {
 
 .label-edit {
   gap: 0px;
-  opacity: 0px;
 
   font-size: 14px;
   font-weight: 400;
@@ -1658,7 +1649,6 @@ ul li {
   padding: 8px 24px 8px 24px;
   gap: 10px;
   border-radius: 4px 0px 0px 0px;
-  opacity: 0px;
   background: var(--Primary-Light, #f7f9fb);
 }
 
@@ -4012,3 +4002,310 @@ div h3.MuiAccordion-heading span svg {
     .rpt-value:nth-child(odd)::before { display: none; }
   }
 }
+
+// Sign-Off: Pain / Migraine patient filter (same look as Daily/Weekly/Monthly)
+.signoff-product-toggle {
+  display: inline-flex;
+  background: #EDEDED;
+  border-radius: 6px;
+  padding: 2px;
+  button {
+    border: 0;
+    background: transparent;
+    color: #000;
+    font-size: 14px;
+    padding: 6px 16px;
+    border-radius: 5px;
+    cursor: pointer;
+    &.active { background: #F88200; color: #fff; }
+  }
+}
+
+// Coach > Patient Info > Basic Details (Figma)
+.basic-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+  background: #f1f1f1;
+  border-radius: 12px;
+  padding: 20px;
+
+  .bd-col { display: flex; flex-direction: column; gap: 12px; }
+  .bd-row { display: grid; grid-template-columns: 40% 60%; align-items: start; }
+  .bd-label { color: #1a1a1a; font-size: 16px; font-weight: 500; }
+  .bd-value { color: #6b6b6b; font-size: 16px; word-break: break-word; }
+
+  @media (max-width: 767px) {
+    grid-template-columns: 1fr;
+    .bd-col + .bd-col { margin-top: 12px; }
+  }
+}
+
+// ---------- Coach > Patient detail header + tabs (Figma "Patient Info") ----------
+.coach-pd {
+  .user-sm-container {
+    height: auto;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .profile-name {
+    margin-left: 8px;
+    height: auto;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: #3a3a3a;
+    text-transform: capitalize;
+  }
+  .add-escalation {
+    margin-left: 8px;
+    height: 36px;
+    padding: 6px 16px;
+    border: 0.5px solid #c13030;
+    border-radius: 8px;
+    font-family: Inter;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0;
+    box-shadow: 2px 3px 4px 0 #00000014;
+  }
+  .round-border-orange {
+    border: 0.5px solid #f88200;
+    border-radius: 4px;
+    padding: 6px 12px;
+    font-family: Roboto;
+    font-size: 16px;
+    font-weight: 500 !important;
+  }
+  .font-orange.fw-bold { font-weight: 500 !important; }
+  .any { font-family: Roboto; font-size: 10px; font-weight: 400; color: #474747; }
+
+  // Top tabs: 14px, medium grey; selected semibold orange on light orange
+  .MuiTabs-flexContainer { gap: 6px; }
+  .MuiTab-root {
+    min-height: 0 !important;
+    height: auto !important;
+    min-width: 0;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: normal;
+    color: #484848;
+    border-radius: 4px;
+  }
+  .MuiTab-root.Mui-selected {
+    height: auto;
+    font-weight: 600 !important;
+    background-color: #f882001a !important;
+    color: #f88200 !important;
+  }
+  .MuiTabs-root { min-height: 0; }
+  .MuiTabs-indicator { display: none; }
+}
+
+// ---------- Coach > Patient Info tab content ----------
+.coach-pinfo {
+  padding: 16px;
+  border-radius: 12px;
+
+  .pi-cards { display: flex; gap: 12px; align-items: stretch; }
+  .pi-card {
+    background: #f2f2f2;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pi-card--score { flex: 1 1 0; min-width: 0; }
+  .pi-card--side { width: 220px; flex-shrink: 0; }
+  .pi-card-title { font-size: 15px; font-weight: 500; line-height: 1.435; color: #000; }
+
+  .pi-scores { display: flex; gap: 2px; line-height: 1.435; white-space: nowrap; }
+  .pi-score { flex: 1 1 0; display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .pi-score-col { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; }
+  .pi-score-label { font-weight: 500; color: #686868; }
+  .pi-score-value { font-weight: 600; color: #007e9e; }
+  .pi-score-date { font-size: 12px; font-weight: 500; color: #686868; }
+
+  .pi-date {
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.435;
+    color: #686868;
+    img { margin-right: 6px !important; }
+  }
+
+  .pi-divider { margin: 8px 0; border: 0; border-top: 1px solid #d2d2d2; opacity: 1; }
+
+  // Basic Details / Initial Details tabs
+  .pi-subtabs {
+    min-height: 0;
+    .MuiTabs-flexContainer { gap: 6px; }
+    .MuiTabs-indicator { display: none; }
+    .MuiTab-root {
+      min-height: 0 !important;
+      height: auto !important;
+      min-width: 0;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: normal;
+      color: #484848;
+      border-radius: 4px;
+    }
+    .MuiTab-root.Mui-selected {
+      height: auto;
+      font-weight: 600 !important;
+      background-color: #f882001a !important;
+      color: #f88200 !important;
+    }
+  }
+  .MuiTabPanel-root { padding: 0; }
+
+  .basic-details {
+    background: #f2f2f2;
+    border-radius: 8px;
+    padding: 16px 12px;
+    gap: 0 8px;
+    margin-top: 12px !important;
+    .bd-col { gap: 8px; }
+    .bd-row { grid-template-columns: 196px 1fr; gap: 4px; }
+    .bd-label { font-size: 15px; font-weight: 500; line-height: 1.435; color: #000; }
+    .bd-value { font-size: 15px; font-weight: 500; line-height: 1.435; color: #686868; }
+  }
+
+  // Assigned Task
+  .pi-tasks { margin-top: 0; }
+  .pi-tasks-title { font-size: 16px; font-weight: 600; line-height: 1.2; color: #000; margin: 0; }
+  .add-button-orange-order {
+    height: 36px;
+    padding: 6px 12px;
+    border: 0.5px solid #f88200 !important;
+    border-radius: 8px;
+    font-family: Inter;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 2px 3px 4px 0 #00000014;
+  }
+  .flag-btn { width: auto; padding: 6px 12px; font-weight: 500; }
+
+  @media (max-width: 991px) {
+    .pi-cards { flex-wrap: wrap; }
+    .pi-card--score { flex-basis: 100%; }
+    .pi-card--side { flex: 1 1 200px; width: auto; }
+    .pi-scores { flex-wrap: wrap; gap: 8px 16px; }
+  }
+}
+.coach-pd .pd-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.coach-pinfo {
+  .pi-tasks-head { margin-bottom: 12px; }
+  .pi-tasks-actions { gap: 8px; > div { margin: 0 !important; } }
+}
+// Score row: wrap instead of overflowing on medium screens.
+.coach-pinfo {
+  .pi-card--score { overflow: hidden; }
+  .pi-scores { flex-wrap: wrap; column-gap: 24px; row-gap: 4px; }
+  .pi-score, .pi-score-col { flex: 1 1 auto; white-space: nowrap; }
+  .pi-score-col .pi-score { flex: 0 0 auto; }
+}
+
+// ---------- Coach > Patient Info > Assigned Task table (Figma 81:10629) ----------
+// Overrides the global .rdt_* table look (20px radius, grey body, 2px borders) for this table only.
+.coach-pinfo .at-table {
+  margin-top: 12px;
+  border: 1px solid #e4e4e4;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+
+  .rdt_TableHeadRow { background-color: #007e9e !important; border-radius: 0; }
+  .rdt_TableBody { background-color: #fff !important; border: none !important; border-radius: 0; }
+  .rdt_TableRow:not(:last-of-type) {
+    border-bottom: 1px solid #e4e4e4 !important;
+  }
+  .rdt_TableCol { font-family: "Montserrat", sans-serif; }
+  // Header text left, sort arrows at the right edge of each column.
+  .rdt_TableCol_Sortable {
+    width: 100%;
+    justify-content: space-between !important;
+    > div { text-transform: capitalize; }
+    span { opacity: 1 !important; display: flex; }
+  }
+  .rdt_TableCell { color: #626262 !important; }
+
+  .at-text {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: #626262;
+    text-transform: capitalize;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .at-status { font-size: 14px; font-weight: 600; line-height: 1.5; }
+  .at-status--active { color: #19930e; }
+  .at-status--inactive { color: #bb0a0a; }
+
+  .at-action {
+    padding: 0 8px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    &::after { display: none; }
+  }
+}
+
+// Coach > Patient > Journey tab (Figma "Journey").
+.current-journey {
+  padding: 24px 20px;
+  border-radius: 16px;
+
+  .cj-title {
+    margin: 0 0 20px;
+    font-family: "Montserrat", sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: #000;
+  }
+
+  .cj-table {
+    border: 1px solid #e4e4e4;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+
+    .rdt_TableHeadRow { border-radius: 0 !important; }
+    .rdt_TableBody { background-color: #fff !important; border: none !important; border-radius: 0 !important; }
+    .rdt_TableCol { font-family: "Montserrat", sans-serif; }
+    .rdt_TableCol_Sortable {
+      width: 100%;
+      justify-content: space-between !important;
+      span { opacity: 1 !important; display: flex; }
+    }
+    .rdt_TableCell { font-family: "Montserrat", sans-serif; color: #626262 !important; }
+  }
+
+  .cj-status {
+    font-family: "Montserrat", sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: #19930e;
+
+    &--low { color: #bb0a0a; }
+  }
+}
+
+// Journey: long task names → one line with "…"; full name in the tooltip.
+.current-journey .cj-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  cursor: default;
+}
+.current-journey .rdt_TableCell > div { min-width: 0; }

@@ -91,3 +91,34 @@ export const PageSkeleton = () => (
     </div>
   </div>
 );
+
+// Chat log placeholder: alternating incoming (left) / outgoing (right) messages.
+export const ChatSkeleton = ({ messages = 4 }) => (
+  <div style={{ padding: "16px 0", paddingBottom: 80 }} aria-busy="true" aria-label="Loading">
+    {Array.from({ length: messages }).map((_, i) => {
+      const mine = i % 2 === 1;
+      return (
+        <div
+          key={i}
+          style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", marginBottom: 20 }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexDirection: mine ? "row-reverse" : "row", margin: 2 }}>
+            <Skeleton variant="circular" width={35} height={35} sx={{ bgcolor: "#EDF1F4" }} />
+            <Skeleton variant="rounded" width={160} height={14} sx={{ bgcolor: "#EDF1F4" }} />
+          </div>
+          <Skeleton
+            variant="rounded"
+            height={i % 3 === 0 ? 64 : 44}
+            sx={{
+              width: `${[55, 40, 48, 35][i % 4]}%`,
+              mx: "35px",
+              mt: 0.5,
+              borderRadius: "8px",
+              bgcolor: mine ? "#E3EFE4" : "#F7F4E6",
+            }}
+          />
+        </div>
+      );
+    })}
+  </div>
+);

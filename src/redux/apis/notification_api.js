@@ -17,6 +17,11 @@ export const notificationApi = createApi({
             }),
             invalidatesTags: ['Notifications'],
         }),
+        // Coach alerts sent to a provider (Send Alert → Receiver: Provider).
+        getProviderCoachAlerts: builder.query({
+            query: (providerId) => `/get/getalertlisting?provider_id=${providerId}`,
+            providesTags: ['ProviderCoachAlerts'],
+        }),
         // Escalation notifications (sign-off)
         getEscalationNotificationsCount: builder.query({
             query: ({ provider_id, clinic_id }) => {
@@ -114,5 +119,6 @@ export const {
     useGetSystemNotificationsQuery,
     useMarkSystemNotificationAsReadMutation,
     useMarkAllSystemNotificationsAsReadMutation,
-    useGetSystemUnreadNotificationCountQuery
+    useGetSystemUnreadNotificationCountQuery,
+    useGetProviderCoachAlertsQuery
 } = notificationApi; 

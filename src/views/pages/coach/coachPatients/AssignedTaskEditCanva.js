@@ -1,18 +1,23 @@
-import {
-  CCloseButton,
-  COffcanvas,
-  COffcanvasBody,
-  COffcanvasHeader,
-  COffcanvasTitle,
-} from "@coreui/react";
+// Coach > Patient > "Edit Assigned Task" bottom sheet — same look as "Assign New Task"
+// (Figma node 81:15560). Editing changes one task, so it has a single date.
 import React, { useEffect, useMemo, useState } from "react";
+import { COffcanvas } from "@coreui/react";
 import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 import {
   useAssignTaskMutation,
-  useGetCategoriesQuery,
+  useGetVideoDataQuery,
 } from "../../../../redux/apis/patient_coach_api";
-import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
 import { convertLocalDateToUTC, parseUTCDateString } from "../../../../utils/dateUtils";
+import { isIdTitle, RangeInput as DateInput } from "./AssignNewTaskCoach";
+import CloseIcon from "../../../../assets/icons/figma/close-circle.svg";
+import ChevronDown from "../../../../assets/icons/figma/chevron-down.svg";
+import "../../admin/patients/AddPatient.scss";
+import "./AssignNewTaskCoach.scss";
+
+const CATEGORY_OPTIONS = ["Relax", "Chill", "Learn"];
+const selectStyle = { backgroundImage: `url(${ChevronDown})` };
+const EMPTY_FORM = { taskCategory: "", video_url: "", date: null };
 
 const AssignedTaskEditCanva = ({
   editAssignTask,
@@ -22,279 +27,200 @@ const AssignedTaskEditCanva = ({
   detailRefetch,
   onClose,
   actorType,
-  actorId
+  actorId,
 }) => {
-  const [btnDisabled, setBtnDisabled] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
+  const [updateAssignedTask, { isLoading }] = useAssignTaskMutation();
 
-  const [formData, setFormData] = useState({
-    taskCategory: "",
-    video_url: "",
-    date: null,
-    actorId: "",
-    actorType: "",
-  });
-
-  const { data: videosData } = useGetCategoriesQuery(
-    { category: formData.taskCategory },
-    { skip: !formData.taskCategory }
-  );
-
-  const videosArray = useMemo(() => videosData?.data || [], [videosData]);
-
-  const taskOptions = useMemo(
-    () => [
-      { value: "", label: "Select Category" },
-      { value: "Relax", label: "Relax" },
-      { value: "Activity", label: "Activity" },
-      { value: "Learn", label: "Learn" },
-    ],
-    []
-  );
-
-  const [
-    updateAssignedTask,
-    {
-      isSuccess: assignedTaskSuccess,
-      isLoading: editAssignLoading,
-      isError: editAssignError,
-    },
-  ] = useAssignTaskMutation();
-
+  // Fill the form from the task being edited.
   useEffect(() => {
-    if (assignedTaskSuccess) {
-      setBtnDisabled(false);
-      setEditAssignTaskCanva(false);
-      setFormData({ taskCategory: "", video_url: "", date: null });
-      detailRefetch();
-    }
-    if (editAssignLoading) setBtnDisabled(true);
-    if (editAssignError) setBtnDisabled(false);
-  }, [assignedTaskSuccess, editAssignLoading, editAssignError]);
-
-
-
-  useEffect(() => {
-    if (rowEditData !== null) {
-      // Parse UTC date from backend
-      const parsedDate = rowEditData?.date ? parseUTCDateString(rowEditData.date) : null;
-      setFormData({
+    if (editAssignTask && rowEditData) {
+      setForm({
         taskCategory: rowEditData?.category_name || "",
         video_url: rowEditData?.video_url || "",
-        date: parsedDate || "",
-        actorId: rowEditData?.actorId || "",
-        actorType: rowEditData?.actorType || "",
+        date: rowEditData?.date ? parseUTCDateString(rowEditData.date) : null,
       });
+      setErrors({});
     }
   }, [rowEditData, editAssignTask]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-      video_url: name === "taskCategory" ? "" : prev.video_url,
-      id: "",
-    }));
-    if (value) {
-      setErrors((prev) => ({ ...prev, [name]: "" }));
+  const { data: videosData, isFetching: videosLoading } = useGetVideoDataQuery(
+    {
+      category: form.taskCategory,
+      learningCategory: form.taskCategory === "Learn" ? "Revive_Edge" : undefined,
+    },
+    { skip: !form.taskCategory }
+  );
+
+  const videos = useMemo(() => {
+    const list = Array.isArray(videosData?.data) ? videosData.data : [];
+    const mapped = list
+      .map((v) => ({ ...v, video_url: v?.video_url || v?.url || "", title: v?.title || v?.name || "" }))
+      .filter((v) => v.video_url)
+      .map((v, i) => ({ ...v, title: isIdTitle(v) ? `${form.taskCategory} Session ${i + 1}` : v.title }));
+    // The task's current video may not be in this list (e.g. Chill tasks are saved as "Relax"):
+    // keep it selectable so the form shows what is assigned now.
+    if (form.video_url && !mapped.some((v) => v.video_url === form.video_url)) {
+      const current = rowEditData?.video_url === form.video_url ? rowEditData : null;
+      mapped.unshift({ video_url: form.video_url, title: current?.title || current?.video_title || "Current task" });
     }
+    return mapped;
+  }, [videosData, form.taskCategory, form.video_url, rowEditData]);
+
+  const close = () => {
+    setForm(EMPTY_FORM);
+    setErrors({});
+    setEditAssignTaskCanva(false);
+    onClose?.();
   };
 
-  const handleVideoChange = (e) => {
-    const selectedVideo = videosArray.find(
-      (v) => v.video_url === e.target.value
-    );
-    setFormData((prev) => ({
-      ...prev,
-      video_url: selectedVideo?.video_url || "",
-      id: selectedVideo?._id || "",
-    }));
-    if (e.target.value) {
-      setErrors((prev) => ({ ...prev, video_url: "" }));
-    }
-  };
-
-  const validateFields = () => {
-    const newErrors = {};
-    if (!formData.taskCategory) newErrors.taskCategory = "Category is required.";
-    if (!formData.video_url) newErrors.video_url = "Video is required.";
-    if (!formData.date) newErrors.date = "Date is required.";
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const next = {};
+    if (!form.taskCategory) next.taskCategory = "Please select a task category";
+    if (!form.video_url) next.video_url = "Please select a task";
+    if (!form.date) next.date = "Please select a date";
+    setErrors(next);
+    if (Object.keys(next).length) return;
 
-    if (!validateFields()) {
-      setTimeout(() => setErrors({}), 3000);
-      return;
-    }
-
-    // Send date & time in UTC so backend stores correct moment (same as assign task)
-    const utcDateString = convertLocalDateToUTC(formData.date, true);
-    if (!utcDateString) {
+    const utc = convertLocalDateToUTC(form.date, true);
+    if (!utc) {
       setErrors({ date: "Invalid date selected." });
       return;
     }
 
-    const payload = {
-      assignedTask: {
-        task_id: rowEditData?._id,
-        actorId: actorId,
-        actorType: actorType,
-        update: {
-          date: utcDateString,
-          category_name: formData?.taskCategory,
-          video_url: formData?.video_url,
-
+    try {
+      await updateAssignedTask({
+        id: patientId,
+        data: {
+          assignedTask: {
+            task_id: rowEditData?._id,
+            actorId,
+            actorType,
+            update: {
+              date: utc,
+              category_name: form.taskCategory,
+              video_url: form.video_url,
+              ...(() => {
+                const v = videos.find((x) => x.video_url === form.video_url);
+                return v?.content || v?.description
+                  ? {
+                      title: v.title || "",
+                      description: v.description || v.content || "",
+                      video_duration: v.video_duration || v.duration || "",
+                      thumbnail: v.thumbnail || "",
+                    }
+                  : {};
+              })(),
+            },
+          },
         },
-      },
-    };
-    updateAssignedTask({ data: payload, id: patientId });
+      }).unwrap();
+      detailRefetch?.();
+      close();
+    } catch {
+      // The API already shows the server's error message.
+    }
   };
 
   return (
-    <div>
-      <COffcanvas
-        className="ps-3 pe-3 offcanvas_add_user_auto py-3"
-        backdrop="static"
-        placement="bottom"
-        visible={editAssignTask}
-        onClose={onClose}
-        onHide={onClose}
-      >
-        <COffcanvasHeader>
-          <COffcanvasTitle className="pt-4">
-            Edit Assign Task
-          </COffcanvasTitle>
-          <CCloseButton
-            className="text-reset modal-close-cross"
-            onClick={() => {
-              setEditAssignTaskCanva(false);
-              setFormData({});
-            }}
-          />
-        </COffcanvasHeader>
-        <COffcanvasBody>
-          <form>
-            <div className="row align-items-end">
-              {/* Date */}
-              <div className="col">
-                <label className="rv-label-newpractice py-2">Date *</label>
-                <DatePicker
-                  customInput={<BlockKeyboardInput />}
-                  className={`form-control input-dt ${errors.date ? "is-invalid" : ""}`}
-                  placeholderText="Select Date"
-                  dateFormat="MM/dd/yyyy"
-                  selected={formData.date}
-                  minDate={new Date()}
-                  onChange={(date) => {
-                    if (date) {
-                      // Store date with time (current time) - same as assign task
-                      const now = new Date();
-                      const dateWithCurrentTime = new Date(
-                        date.getFullYear(),
-                        date.getMonth(),
-                        date.getDate(),
-                        now.getHours(),
-                        now.getMinutes(),
-                        now.getSeconds()
-                      );
-                      setFormData((prev) => ({ ...prev, date: dateWithCurrentTime }));
-                      setErrors((prev) => ({ ...prev, date: "" }));
-                    } else {
-                      setFormData((prev) => ({ ...prev, date: null }));
-                    }
-                  }}
-                  isClearable
-                />
-                <div style={{ height: "18px" }}>
-                  {errors.date && (
-                    <small className="text-danger">{errors.date}</small>
-                  )}
-                </div>
-              </div>
+    <COffcanvas
+      className="add-patient-sheet assign-task-sheet"
+      placement="bottom"
+      backdrop="static"
+      visible={editAssignTask}
+      onHide={close}
+    >
+      <div className="ap-inner">
+        <div className="ap-handle" />
+        <div className="ap-head">
+          <p className="ap-title">Edit Assigned Task</p>
+          <button type="button" className="ap-close" aria-label="Close" onClick={close}>
+            <img src={CloseIcon} alt="" />
+          </button>
+        </div>
 
-              {/* Category */}
-              <div className="col">
-                <label className="rv-label-newpractice py-2">Category *</label>
-                <select
-                  name="taskCategory"
-                  className={`form-select form-control-input ${errors.taskCategory ? "is-invalid" : ""
-                    }`}
-                  value={formData.taskCategory}
-                  onChange={handleChange}
-                >
-                  {taskOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <div style={{ height: "18px" }}>
-                  {errors.taskCategory && (
-                    <small className="text-danger">
-                      {errors.taskCategory}
-                    </small>
-                  )}
-                </div>
-              </div>
-
-              {/* Video */}
-              <div className="col">
-                <label className="rv-label-newpractice py-2">Video *</label>
-                <select
-                  name="video_url"
-                  className={`form-select form-control-input ${errors.video_url ? "is-invalid" : ""
-                    }`}
-                  value={formData.video_url}
-                  onChange={handleVideoChange}
-                  disabled={!formData.taskCategory}
-                >
-                  <option value="">Select Video</option>
-                  {videosArray.map((video) => (
-                    <option key={video._id} value={video.video_url}>
-                      {video.title}
-                    </option>
-                  ))}
-                </select>
-                <div style={{ height: "18px" }}>
-                  {errors.video_url && (
-                    <small className="text-danger">{errors.video_url}</small>
-                  )}
-                </div>
-              </div>
+        <form className="ap-form" onSubmit={handleSubmit} noValidate>
+          <div className="ap-row">
+            <div className="ap-field">
+              <p className="ap-label">Task Category</p>
+              <select
+                className="ap-input"
+                style={selectStyle}
+                value={form.taskCategory}
+                onChange={(e) => {
+                  setForm((p) => ({ ...p, taskCategory: e.target.value, video_url: "" }));
+                  setErrors((p) => ({ ...p, taskCategory: null }));
+                }}
+              >
+                <option value="">Select Task</option>
+                {CATEGORY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              {errors.taskCategory && <p className="ap-error">{errors.taskCategory}</p>}
             </div>
 
-
-            <div className="row pt-4">
-              <div className="col-md-12 text-end">
-                <button
-                  type="button"
-                  className="rv-reset-cancel mt-4"
-                  onClick={() => {
-                    setEditAssignTaskCanva(false);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={btnDisabled}
-                  onClick={handleSubmit}
-                  className="btn add-practs-btn fw-bold mx-2"
-                >
-                  Assign
-                </button>
-              </div>
+            <div className="ap-field">
+              <p className="ap-label">Task Sub-category</p>
+              <select
+                className="ap-input"
+                style={selectStyle}
+                value={form.video_url}
+                disabled={!form.taskCategory}
+                onChange={(e) => {
+                  setForm((p) => ({ ...p, video_url: e.target.value }));
+                  setErrors((p) => ({ ...p, video_url: null }));
+                }}
+              >
+                <option value="">
+                  {videosLoading ? "Loading..." : form.taskCategory && !videos.length ? "No tasks found" : "Select Task"}
+                </option>
+                {videos.map((v) => (
+                  <option key={v.video_url} value={v.video_url}>{v.title}</option>
+                ))}
+              </select>
+              {errors.video_url && <p className="ap-error">{errors.video_url}</p>}
             </div>
-          </form>
-        </COffcanvasBody>
-      </COffcanvas>
-    </div>
+
+            <div className="ap-field">
+              <p className="ap-label">Date *</p>
+              <DatePicker
+                selected={form.date}
+                minDate={new Date()}
+                onChange={(date) => {
+                  // Keep the current time of day, same as Assign New Task.
+                  const now = new Date();
+                  setForm((p) => ({
+                    ...p,
+                    date: date
+                      ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), now.getHours(), now.getMinutes(), now.getSeconds())
+                      : null,
+                  }));
+                  setErrors((p) => ({ ...p, date: null }));
+                }}
+                dateFormat="MM/dd/yyyy"
+                placeholderText="Select date"
+                customInput={<DateInput />}
+                wrapperClassName="ant-range-wrap"
+                popperPlacement="top-end"
+                portalId="ant-datepicker-portal"
+                popperClassName="ant-datepicker-popper"
+              />
+              {errors.date && <p className="ap-error">{errors.date}</p>}
+            </div>
+          </div>
+
+          <div className="ap-actions">
+            <button type="button" className="ap-cancel" onClick={close}>Cancel</button>
+            <button type="submit" className="ap-submit" disabled={isLoading}>
+              {isLoading ? "Saving..." : "Save"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </COffcanvas>
   );
 };
 
