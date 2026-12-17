@@ -25,7 +25,7 @@ import {
 } from "@mui/material";
 import Box from "@mui/material/Box";
 import { formatDate } from "../../../utils/dateUtils";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PasswordStrengthBar from "react-password-strength-bar";
 import { useSelector } from "react-redux";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -43,13 +43,13 @@ import {
   useAssignCoachProviderToPatientMutation,
   useGetPatientByIdQuery,
   useGetMigraineMonitoringQuery,
-  useGetMigraineDaysByPeriodQuery,
   useGetWatchListedPatientsQuery,
 } from "../../../redux/apis/allPatient_api";
 import { useUpdateClinicUserMutation } from "../../../redux/apis/clinic_api";
 import { usePostMdNotesMutation } from "../../../redux/apis/md_notes_api";
 import { toScoreList, calculatePercentageChange, getDaysInMonthPatientReport, getCurrentWeekPatientReport, getTillDatePatientReport, extractGraphData, extractWeeklyGraphData } from "../../../utils/PercentageHandler";
 import EngagementMedicineReport from "../coach/coachPatients/EngagemenetMedicineReport";
+import MigraineMonthReport, { lastTwoMonths } from "./MigraineMonthReport";
 import PatientEngagement from "../coach/coachPatients/PatientEngagement";
 import EngagementPatientReport from "../coach/coachPatients/EngagementPatientReport";
 import Charts from "./Charts";
@@ -248,21 +248,9 @@ const MyPatientDetails = () => {
     skip: !patientId || !isMigraine,
   });
   const migraineMonitoring = migraineMonitoringRes?.monitoring || migraineMonitoringRes?.data?.monitoring || null;
-  // "Migraine days" card period: this_month (default, from the call above), last_month or last_3_months.
-  const [migraineDaysPeriod, setMigraineDaysPeriod] = useState("this_month");
-  const { data: migraineDaysPeriodRes, isFetching: migraineDaysPeriodLoading } = useGetMigraineDaysByPeriodQuery(
-    { patientId, period: migraineDaysPeriod },
-    { skip: !patientId || !isMigraine || migraineDaysPeriod === "this_month" }
-  );
-  // Only trust the response if the backend echoes the period back; otherwise show "--"
-  // rather than this month's number under a "last month" label.
-  const migraineDaysForPeriod = (() => {
-    const m = (migraineDaysPeriodRes?.monitoring || migraineDaysPeriodRes?.data?.monitoring)?.migraine_days;
-    if (!m || m.period !== migraineDaysPeriod) return { value: null, increaseBy: null };
-    const value = m.value === null || m.value === undefined || m.value === "" ? null : Number(m.value);
-    const change = m.change_percent === null || m.change_percent === undefined ? null : Number(m.change_percent);
-    return { value: Number.isNaN(value) ? null : value, increaseBy: Number.isNaN(change) ? null : change };
-  })();
+  // "Migraine report" popup: index into reportMonths (Oct, Nov…), null = closed.
+  const reportMonths = useMemo(() => lastTwoMonths(), []);
+  const [reportMonthIndex, setReportMonthIndex] = useState(null);
   // Returns { value, increaseBy } from the monitoring endpoint for the first key it has, else null.
   const fromMonitoring = (...keys) => {
     const k = keys.find((key) => {
@@ -989,48 +977,26 @@ const MyPatientDetails = () => {
                 if (o && cardDefs[k]) cardDefs[k] = { ...cardDefs[k], ...o };
               });
             }
-            // Migraine days: gauge out of the days in the period (not 0–10), with
-            // "This month" / "Last month" / "Past 3 months" toggles.
+            // Migraine days: this month, gauge out of the month's days, with
+            // small "Oct" / "Nov" buttons (bottom-right) that open the month calendar popup.
             if (cardDefs["Migraine Days"]) {
               const now = new Date();
-              const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
-              const periods = {
-                this_month: { label: "This month", info: "Number of days with a migraine this month.", max: daysIn(now.getFullYear(), now.getMonth()) },
-                last_month: { label: "Last month", info: "Number of days with a migraine last month.", max: daysIn(now.getFullYear(), now.getMonth() - 1) },
-                last_3_months: { label: "3 months", info: "Number of days with a migraine in the past 3 months (90 days).", max: 90 },
-              };
-              const p = periods[migraineDaysPeriod];
-              const periodValues =
-                migraineDaysPeriod === "this_month"
-                  ? {}
-                  : migraineDaysPeriodLoading
-                    ? { value: null, increaseBy: null }
-                    : migraineDaysForPeriod;
-              // Segmented control: the period lives here, so the title stays short and never truncates.
-              const toggle = (key) => {
-                const active = migraineDaysPeriod === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`mon-period-btn${active ? " active" : ""}`}
-                    aria-pressed={active}
-                    title={key === "last_3_months" ? "Past 3 months" : periods[key].label}
-                    onClick={() => setMigraineDaysPeriod(key)}
-                  >
-                    {periods[key].label}
-                  </button>
-                );
-              };
               cardDefs["Migraine Days"] = {
                 ...cardDefs["Migraine Days"],
-                ...periodValues,
-                title: "Migraine days",
-                info: p.info,
-                max: p.max,
-                extra: (
-                  <div className="mon-period mx-3" role="group" aria-label="Migraine days period">
-                    {["this_month", "last_month", "last_3_months"].map(toggle)}
+                info: "Number of days with a migraine this month.",
+                max: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(),
+                footer: (
+                  <div className="mon-report-links">
+                    {reportMonths.map((m, i) => (
+                      <button
+                        key={`${m.year}-${m.month}`}
+                        type="button"
+                        title={`${m.long} ${m.year} migraine report`}
+                        onClick={() => setReportMonthIndex(i)}
+                      >
+                        {m.short}
+                      </button>
+                    ))}
                   </div>
                 ),
               };
@@ -1044,7 +1010,7 @@ const MyPatientDetails = () => {
             const bottomRow = singleRow ? [] : others.slice(2);
             const card = (c) => (
               <div key={c.key} className="box-2_Chart mon-card">
-                <Charts title={c.title} value={c.value} increaseBy={c.increaseBy} max={c.max} info={c.info} extra={c.extra} />
+                <Charts title={c.title} value={c.value} increaseBy={c.increaseBy} max={c.max} info={c.info} extra={c.extra} footer={c.footer} />
               </div>
             );
             if (!patientReady) {
@@ -1576,6 +1542,13 @@ const MyPatientDetails = () => {
         onConfirm={handleWatchedList}
         messageData={messageData}
         watchList={"true"}
+      />
+      <MigraineMonthReport
+        visible={reportMonthIndex !== null}
+        onClose={() => setReportMonthIndex(null)}
+        patientId={patientId}
+        months={reportMonths}
+        initialIndex={reportMonthIndex ?? 0}
       />
     </>
   );

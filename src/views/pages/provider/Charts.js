@@ -67,8 +67,9 @@ const InfoIcon = ({ text }) => {
   );
 };
 
-// info: tooltip text overriding SCORE_INFO (e.g. per period); extra: controls under the title.
-const Charts = ({ title, value, increaseBy, large, max, info, extra }) => {
+// info: tooltip text overriding SCORE_INFO (e.g. per period); extra: controls under the title;
+// footer: small buttons pinned to the card's bottom-right.
+const Charts = ({ title, value, increaseBy, large, max, info, extra, footer }) => {
   // value null/undefined = the backend sent no score -> show "--", not a made-up 0.
   const hasValue = value !== null && value !== undefined && value !== "" && !Number.isNaN(Number(value));
   // Round long floats from the API (e.g. 50.300000000000004 -> 50.3)
@@ -144,6 +145,7 @@ const Charts = ({ title, value, increaseBy, large, max, info, extra }) => {
           {hasValue ? scoreValue : "--"}
         </div>
       </div>
+      {footer}
     </>
   );
 };

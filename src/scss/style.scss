@@ -3716,6 +3716,7 @@ div h3.MuiAccordion-heading span svg {
   gap: 16px;
 }
 .mon-card {
+  position: relative;
   height: 150px !important;
   padding: 14px 4px 8px;
   display: flex;
@@ -4309,3 +4310,130 @@ div h3.MuiAccordion-heading span svg {
   cursor: default;
 }
 .current-journey .rdt_TableCell > div { min-width: 0; }
+
+// Migraine days card: small "Oct" / "Nov" report buttons, side by side in the bottom-right corner.
+.mon-report-links {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  button {
+    padding: 1px 5px;
+    border: 1px solid #007E9E;
+    border-radius: 8px;
+    background: #fff;
+    color: #007E9E;
+    font-size: 8px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    &:hover {
+      background: #007E9E;
+      color: #fff;
+    }
+    &:focus-visible {
+      outline: 2px solid #F88200;
+      outline-offset: 1px;
+    }
+  }
+}
+
+// "Migraine report" popup (Figma): month tabs, 3 stat tiles, calendar, legend.
+.mr-modal .modal-content {
+  border: 0;
+  border-radius: 16px;
+}
+.mr-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #F5F6F8;
+  button {
+    flex: 1 1 0;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 0;
+    background: transparent;
+    color: #1F2A37;
+    font-size: 15px;
+    &.active {
+      background: #F88200;
+      color: #fff;
+      font-weight: 700;
+    }
+  }
+}
+.mr-box {
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 16px;
+}
+.mr-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #E5E7EB;
+}
+.mr-stat {
+  border-radius: 8px;
+  padding: 10px 12px;
+  strong {
+    display: block;
+    font-size: 22px;
+    line-height: 1.2;
+  }
+  span {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  &--migraine { background: #D5EDE6; color: #111827; }
+  &--limited { background: #F1F4F5; color: #111827; }
+  &--med { background: #F1EEFC; color: #6E56CF; span { color: #111827; } }
+}
+.mr-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 12px;
+  margin-top: 12px;
+  text-align: center;
+  font-size: 15px;
+  color: #1F2A37;
+}
+.mr-cal-head {
+  font-size: 14px;
+  color: #6B7280;
+}
+.mr-day {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &.migraine { background: #D5EDE6; font-weight: 700; }
+  &.limited { background: #F88200; color: #fff; font-weight: 700; }
+  &.med { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6E56CF; font-weight: 700; }
+}
+.mr-legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: #4B5563;
+  i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: -2px;
+  }
+}

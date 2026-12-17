@@ -19,6 +19,12 @@ export const patientSlice = createApi({
       query: ({ patientId, period }) => `/provider/patients/${patientId}/migraine/monitoring?period=${period}`,
       providesTags: ['Patients'],
     }),
+    // "Migraine report" popup (Oct / Nov links on the Migraine days card): one calendar month.
+    // Expected: { month, year, migraine_days: { count, dates[] }, limited_days: { count, dates[] }, med_days: { count, dates[] } }
+    getMigraineMonthReport: builder.query({
+      query: ({ patientId, month, year }) => `/provider/patients/${patientId}/migraine/month-report?month=${month}&year=${year}`,
+      providesTags: ['Patients'],
+    }),
     // Coach > Patient Engagement: migraine progress for a period ("week" | "month").
     // Returns migraine_days: { count, dates } and weekly_reports[] (period_start, period_end).
     getMigraineProgress: builder.query({
@@ -362,4 +368,4 @@ export const patientSlice = createApi({
   }),
 });
 
-export const { useGetMigraineProgressQuery, useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;
+export const { useGetMigraineMonthReportQuery, useGetMigraineProgressQuery, useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;
