@@ -4,6 +4,9 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { FALLBACK_AVATAR } from './utils/avatar';
+import { installSubmitLoader } from './utils/submitLoader';
+
+installSubmitLoader();
 
 // Safety net: any broken *profile photo* (CAvatar, chat avatars, backend placeholder
 // public/uploads/default_img.png, or ".../undefined") is swapped for the fallback avatar.

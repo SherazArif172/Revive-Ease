@@ -583,7 +583,7 @@ const SignOffListing = () => {
                 <option value="">All Providers</option>
                 {providerList && providerList.map((provider, index) => (
                   <option key={index} value={`${provider?.last_name} ${provider?.middle_name} ${provider?.first_name}`}>
-                    {provider?.last_name} {provider?.middle_name?.charAt(0)?.toUpperCase()} {provider?.first_name}
+                    {provider?.first_name} {provider?.middle_name?.charAt(0)?.toUpperCase()} {provider?.last_name}
                   </option>
                 ))}
               </select>

@@ -130,7 +130,7 @@ const FilterCanvas = ({
                     <option value="">Provider Name</option>
                     {providerList && providerList.map((provider, index) => (
                       <option key={index} value={`${provider?.last_name} ${provider?.middle_name} ${provider?.first_name}`}>
-                        {provider?.last_name} {provider?.middle_name?.charAt(0)?.toUpperCase()} {provider?.first_name}
+                        {provider?.first_name} {provider?.middle_name?.charAt(0)?.toUpperCase()} {provider?.last_name}
                       </option>
                     ))}
                   </select>
@@ -149,7 +149,7 @@ const FilterCanvas = ({
                     <option value="">Coach Name</option>
                     {coachList && coachList.map((coach, index) => (
                       <option key={index} value={`${coach?.last_name} ${coach?.middle_name} ${coach?.first_name}`}>
-                        {coach?.last_name} {coach?.middle_name} {coach?.first_name}
+                        {coach?.first_name} {coach?.middle_name} {coach?.last_name}
                       </option>
                     ))}
                   </select>

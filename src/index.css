@@ -11,3 +11,26 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* Global submit loader (see src/utils/submitLoader.js) */
+.btn-loading {
+  pointer-events: none !important;
+  cursor: progress !important;
+  color: transparent !important;
+}
+.btn-loading--rel { position: relative !important; }
+.btn-loading > * { visibility: hidden !important; }
+.btn-loading::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.1em;
+  height: 1.1em;
+  margin: -0.55em 0 0 -0.55em;
+  border: 2px solid var(--btn-loader-color, currentColor);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-loader-spin 0.7s linear infinite;
+}
+@keyframes btn-loader-spin { to { transform: rotate(360deg); } }

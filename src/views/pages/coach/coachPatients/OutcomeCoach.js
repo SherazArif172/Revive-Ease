@@ -1,15 +1,42 @@
-import { AccordionDetails, AccordionSummary } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { formatDateOnly } from "../../../../utils/dateUtils";
+import DatePicker from "react-datepicker";
+import { format } from "date-fns";
+import { CModal, CModalBody } from "@coreui/react";
+import { useAssignOutcomeMutation } from "../../../../redux/apis/allPatient_api";
+import "./OutcomeCoach.scss";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEllipsis } from "@fortawesome/free-solid-svg-icons";
-import DeleteIcon from "../../../../assets/icons/trash-2.png";
 import { CDropdown, CDropdownItem, CDropdownMenu, CDropdownToggle } from "@coreui/react";
 import { useUpdateRoleMutation } from "../../../../redux/apis/role_api";
 import { toast } from "react-toastify";
 import RightArrow from "../../../../assets/icons/chevron-right-orange.png";
 import ScoreChartSheet from "./ScoreChartSheet";
+
+// Outcomes a coach can assign (Figma "Assign Outcome" dropdown); the patient's own ones are added too.
+const OUTCOME_OPTIONS = ["MIDAS", "MSQ", "PROMIS Global", "ODI", "NDI", "FAAM", "Quick DASH"];
+
+// MIDAS grade: 0–5 I, 6–10 II, 11–20 III, 21+ IV (the backend's grade wins if it sends one).
+const midasGrade = (item) => {
+  const g = item?.grade ?? item?.midas_grade;
+  if (g !== undefined && g !== null && g !== "") return String(g).replace(/^grade\s*/i, "");
+  const v = Number(item?.value);
+  if (item?.value === null || item?.value === undefined || item?.value === "" || Number.isNaN(v)) return null;
+  return v <= 5 ? "I" : v <= 10 ? "II" : v <= 20 ? "III" : "IV";
+};
+
+// Card headline: "20 - Grade III" for MIDAS, "40%" for NDI/FAAM/ODI, else the score.
+const scoreText = (name, item) => {
+  if (!item) return "--";
+  if (name === "PROMIS Global") return item.promis_global_overall ?? "--";
+  if (["NDI", "FAAM", "ODI"].includes((name || "").toUpperCase())) return `${item.value}%`;
+  if (/^midas/i.test(name || "")) {
+    const g = midasGrade(item);
+    return g ? `${item.value} - Grade ${g}` : item.value ?? "--";
+  }
+  return item.value ?? "--";
+};
 
 const OutcomeCoach = ({ patientId, refetch }) => {
   const messageData = useSelector( 
@@ -21,6 +48,28 @@ const OutcomeCoach = ({ patientId, refetch }) => {
   const actorId = useSelector((state) => state?.user?.id);
   const actorType = useSelector((state) => state?.user?.userType);
   const [chartFor, setChartFor] = useState(null); // questionnaire name whose Score Chart is open
+  // Assign Outcome popup (opened by "Reassign"): null = closed.
+  const [assign, setAssign] = useState(null); // { outcome, date, note }
+  const [assignOutcome, { isLoading: assigning }] = useAssignOutcomeMutation();
+  const submitAssign = async () => {
+    if (!assign?.outcome) {
+      toast.error("Select an outcome");
+      return;
+    }
+    try {
+      await assignOutcome({
+        patientId,
+        questionnaire_name: assign.outcome,
+        requested_date: assign.date ? format(assign.date, "yyyy-MM-dd") : null,
+        note: assign.note?.trim() || "",
+      }).unwrap();
+      toast.success("Outcome assigned");
+      setAssign(null);
+      refetch && refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || "Couldn't assign the outcome");
+    }
+  };
 
   useEffect(() => {
     const refreshData = async () => {
@@ -126,149 +175,72 @@ const OutcomeCoach = ({ patientId, refetch }) => {
   const getUniqueUpcomingQuestionnaireNames =
     messageData?.questionnaire?.upcomingOutcomes;
 
-  return (
-    <>
-      <AccordionSummary>
-        <div className="fw-bold">Completed Outcome</div>
-      </AccordionSummary>
-      <AccordionDetails>
-        <div className="row mt-3">
-          {getUniqueQuestionnaireNames().length > 0 ? (
-            getUniqueQuestionnaireNames().map((questionnaireName) => (
-              <div key={questionnaireName} className="col-md-6 mb-3">
-                <div className="outcome-card">
-                  <div className="outcome-card-header">
-                    <div className="d-flex py-3 align-items-center">
-                      <div className="outcome-card-header-cancat"></div>
-                      <h6 className="outcome-card-title ms-4 mb-0 flex-grow-1">
-                        {questionnaireName}
-                      </h6>
-                      <button
-                        type="button"
-                        className="btn btn-sm border-0 me-2"
-                        aria-label={`View ${questionnaireName} score chart`}
-                        onClick={() => setChartFor(questionnaireName)}
-                      >
-                        <img src={RightArrow} alt="" />
-                      </button>
-                    </div>
-                    <div className="hr-container">
-                      <hr className="custom-hr" />
-                    </div>
-                  </div>
-                  <div className="outcome-card-body">
-                    <div className="outcome-values">
-                      {getQuestionnaireDataByName(questionnaireName)
-                        .slice(0, 5)
-                        .map((item, index) => {
-                          let score;
-                          if (questionnaireName === "PROMIS Global") {
-                            score = item.promis_global_overall ?? "-";
-                          } else if (
-                            ["NDI", "FAAM", "ODI"].includes(
-                              (questionnaireName || "").toUpperCase()
-                            )
-                          ) {
-                            score = `${item.value}%`;
-                          } else {
-                            score = item.value;
-                          }
+  const completedNames = getUniqueQuestionnaireNames();
+  const outcomeOptions = [...new Set([...OUTCOME_OPTIONS, ...completedNames])];
+  const upcoming = getUniqueUpcomingQuestionnaireNames || [];
+  const isCoach = actorType === "coach";
 
-                          return (
-                            <div
-                              key={index}
-                              className="outcome-value-item ps-3"
-                            >
-                              <div className="outcome-number">{score}</div>
-                              <div className="fw-bold">Score</div>
-                              <div className="outcome-date mt-2">
-                                {formatDateOnly(item.date, "MM/dd/yyyy")}
-                              </div>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  </div>
+  // ⋮ menu on a card (Figma: one item).
+  const menu = (items) => (
+    <CDropdown variant="" direction="dropstart">
+      <CDropdownToggle size="sm" caret={false} className="oc-menu-toggle" aria-label="More actions">
+        <FontAwesomeIcon icon={faEllipsis} rotation={90} />
+      </CDropdownToggle>
+      <CDropdownMenu className="oc-menu">
+        {items.map(([label, onClick]) => (
+          <CDropdownItem key={label} onClick={onClick}>{label}</CDropdownItem>
+        ))}
+      </CDropdownMenu>
+    </CDropdown>
+  );
+
+  return (
+    <div className="oc">
+      <p className="oc-heading">Completed Outcome</p>
+      {completedNames.length ? (
+        <div className="oc-cards">
+          {completedNames.map((name) => {
+            const latest = getQuestionnaireDataByName(name)[0];
+            return (
+              <div key={name} className="oc-card">
+                <div className="oc-card-head">
+                  <span>{name}</span>
+                  {isCoach && menu([["Reassign", () => setAssign({ outcome: name, date: new Date(), note: "" })]])}
                 </div>
+                <button type="button" className="oc-card-body" onClick={() => setChartFor(name)} aria-label={`View ${name} score chart`}>
+                  <span>
+                    <strong>{scoreText(name, latest)}</strong>
+                    <small>Score</small>
+                  </span>
+                  <img src={RightArrow} alt="" />
+                </button>
+                <p className="oc-card-date">Completed on: {latest?.date ? formatDateOnly(latest.date) : "--"}</p>
               </div>
-            ))
-          ) : (
-            <div className="text-center">
-              <p>No record found</p>
-            </div>
-          )}
+            );
+          })}
         </div>
-      </AccordionDetails>
-      <AccordionSummary>
-        <div className="fw-bold">Upcoming Outcome</div>
-      </AccordionSummary>
-      <AccordionDetails>
-        <div className="row mt-3">
-          {getUniqueUpcomingQuestionnaireNames &&
-          getUniqueUpcomingQuestionnaireNames.length > 0 ? (
-            <div className="outcome-cards-row">
-              {getUniqueUpcomingQuestionnaireNames.map((item, index) => (
-                <div key={item?.id || index} className="outcome-card-upcoming">
-                  <div className="outcome-card-header">
-                    <div className="d-flex justify-content-between align-items-start py-3">
-                      <div className="d-flex">
-                        <div className="outcome-card-header-cancat"></div>
-                        <div>
-                          <h6 className="ms-4 outcome-card-title mb-1">
-                            {item?.questionnaire_name}
-                          </h6>
-                          <h6
-                            className="ms-4 text-muted"
-                            style={{ fontSize: "0.9rem", fontWeight: "normal" }}
-                          >
-                            {item?.note}
-                          </h6>
-                        </div>
-                      </div>
-                      {actorType === "coach" && (
-                        <div>
-                          <CDropdown variant="" direction="dropstart" id={`outcome-card-dropdown-${index}`}>
-                            <CDropdownToggle size="sm">
-                              <FontAwesomeIcon
-                                icon={faEllipsis}
-                                rotation={90}
-                                size="lg"
-                                style={{ color: "#04470C" }}
-                              />
-                            </CDropdownToggle>
-                            <CDropdownMenu>
-                              <CDropdownItem
-                                onClick={() => {
-                                  handleDeleteOutcome(item?.questionnaire_name);
-                                }}
-                              >
-                                <img src={DeleteIcon} className="me-2" alt="Delete" />
-                                Delete
-                              </CDropdownItem>
-                            </CDropdownMenu>
-                          </CDropdown>
-                        </div>
-                      )}
-                    </div>
-                    <div className="hr-container">
-                      <hr className="custom-hr" />
-                    </div>
-                  </div>
-                  <div className="outcome-card-body">
-                    <div className="outcome-date ps-3">
-                      Date: {formatDateOnly(item?.requested_date)}
-                    </div>
-                  </div>
+      ) : (
+        <p className="oc-empty">No completed outcomes yet.</p>
+      )}
+
+      {upcoming.length > 0 && (
+        <>
+          <p className="oc-heading">Upcoming Outcome</p>
+          <div className="oc-cards">
+            {upcoming.map((item, index) => (
+              <div key={item?.id || index} className="oc-card">
+                <div className="oc-card-head">
+                  <span>{item?.questionnaire_name}</span>
+                  {isCoach && menu([["Delete", () => handleDeleteOutcome(item?.questionnaire_name)]])}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center">
-              <p>No record found</p>
-            </div>
-          )}
-        </div>
-      </AccordionDetails>
+                {item?.note && <p className="oc-card-note">{item.note}</p>}
+                <p className="oc-card-date">Requested on: {formatDateOnly(item?.requested_date)}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <ScoreChartSheet
         visible={!!chartFor}
         onClose={() => setChartFor(null)}
@@ -276,7 +248,51 @@ const OutcomeCoach = ({ patientId, refetch }) => {
         scores={chartFor ? getQuestionnaireDataByName(chartFor) : []}
         scoreKey={chartFor === "PROMIS Global" ? "promis_global_overall" : "value"}
       />
-    </>
+
+      {/* Figma "Assign Outcome" */}
+      <CModal alignment="center" visible={!!assign} onClose={() => setAssign(null)} className="oc-modal">
+        <CModalBody>
+          <h5 className="oc-modal-title">Assign Outcome</h5>
+          <p className="oc-modal-sub">Select the outcome you want to assign to the patient</p>
+          <label className="oc-modal-label">Outcome</label>
+          <select
+            className="oc-modal-input"
+            value={assign?.outcome || ""}
+            onChange={(e) => setAssign((a) => ({ ...a, outcome: e.target.value }))}
+          >
+            <option value="">Select Outcome</option>
+            {outcomeOptions.map((o) => (
+              <option key={o} value={o}>{o}</option>
+            ))}
+          </select>
+          <label className="oc-modal-label">Date</label>
+          <div className="oc-modal-date">
+            <DatePicker
+              selected={assign?.date || null}
+              onChange={(d) => setAssign((a) => ({ ...a, date: d }))}
+              dateFormat="MM/dd/yyyy"
+              minDate={new Date()}
+              className="oc-modal-input"
+              onKeyDown={(e) => e.preventDefault()}
+            />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="#007E9E" aria-hidden="true">
+              <path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2Zm12 8H5v9h14v-9Z" />
+            </svg>
+          </div>
+          <label className="oc-modal-label">Notes</label>
+          <input
+            className="oc-modal-input"
+            value={assign?.note || ""}
+            placeholder="Add a note"
+            onChange={(e) => setAssign((a) => ({ ...a, note: e.target.value }))}
+          />
+          <div className="oc-modal-actions">
+            <button type="button" className="oc-btn outline" onClick={() => setAssign(null)}>Cancel</button>
+            <button type="button" className="oc-btn fill" disabled={assigning} onClick={submitAssign}>Assign</button>
+          </div>
+        </CModalBody>
+      </CModal>
+    </div>
   );
 };
 

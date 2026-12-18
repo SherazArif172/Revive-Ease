@@ -42,7 +42,7 @@ const AssignModal = ({ onClose, assignModal, onConfirm, setFormData, formData, s
         <option value="">Select Provider</option>
         {providerList && providerList.map((provider, index) => (
           <option key={index} value={provider?._id}>
-            {provider?.last_name} {provider?.middle_name.charAt(0).toUpperCase()} {provider?.first_name}
+            {provider?.first_name} {provider?.middle_name.charAt(0).toUpperCase()} {provider?.last_name}
           </option>
         ))}
       </select>
@@ -63,7 +63,7 @@ const AssignModal = ({ onClose, assignModal, onConfirm, setFormData, formData, s
         <option value="">Select Coach</option>
         {coachList && coachList.map((coach, index) => (
           <option key={index} value={coach?._id}>
-            {coach?.last_name} {coach?.middle_name.charAt(0).toUpperCase()} {coach?.first_name}
+            {coach?.first_name} {coach?.middle_name.charAt(0).toUpperCase()} {coach?.last_name}
           </option>
         ))}
       </select>

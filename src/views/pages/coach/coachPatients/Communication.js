@@ -2,11 +2,21 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import { io } from "socket.io-client";
 import { useSelector } from "react-redux";
-import Send from "../../../../assets/icons/chat.png";
 import { formatDate } from "../../../../utils/dateUtils";
 import { base_url } from "../../../../global/global";
 import { ChatSkeleton } from "../../../../Components/Skeletons/Skeletons";
 import { useNotifications } from "../../../../Components/header/Notifications";
+import "./Communication.scss";
+
+// Round avatar; falls back to the first letter of the name when there is no image or it fails.
+const Avatar = ({ src, name }) => {
+  const [broken, setBroken] = useState(false);
+  return src && !broken ? (
+    <img loading="lazy" src={src} alt={name} className="cm-avatar" onError={() => setBroken(true)} />
+  ) : (
+    <span className="cm-avatar cm-avatar--initial" aria-hidden="true">{(name || "?").charAt(0).toUpperCase()}</span>
+  );
+};
 
 const Communication = ({ state }) => {
   const { markMessageChatAsRead } = useNotifications();
@@ -258,162 +268,86 @@ const Communication = ({ state }) => {
     scrollToBottom();
   }, [isEdit, providerCoachMessages, patientCoachMessages]);
 
+  // Avatar URL: absolute URLs as-is, server paths prefixed with base_url; null = show initials.
+  const imageUrl = (path) => (!path ? null : /^https?:\/\//.test(path) ? path : base_url + path);
+  const nameOf = (msg) =>
+    [msg.senderDetails?.first_name, msg.senderDetails?.last_name].filter(Boolean).join(" ") || "Unknown";
+  // Figma shows "12:00am"; older messages also get the date so the day isn't lost.
+  const timeOf = (ts) => {
+    if (!ts) return "";
+    const d = new Date(ts);
+    const time = formatDate(d, "hh:mma").toLowerCase();
+    return d.toDateString() === new Date().toDateString() ? time : `${formatDate(d, "MM/dd/yyyy")} ${time}`;
+  };
+  const shown = isEdit === "md" ? providerCoachMessages : patientCoachMessages;
+  const send = () => {
+    if (!newMessage.trim()) return;
+    handleSendMessage();
+    setTimeout(scrollToBottom, 100);
+  };
+
+  // Figma "Communication_MD" / "Communication_Patient": the coach's own messages on the left
+  // (yellow in MD chat, grey in patient chat), the other person's on the right in green.
   return (
-    <>
+    <div className="default-container mt-3 bg-white cm">
+      <div className="cm-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={isEdit === "md"} className={isEdit === "md" ? "active" : ""} onClick={() => toggle("md")}>
+          MD Chat Log
+        </button>
+        <button type="button" role="tab" aria-selected={isEdit === "patient"} className={isEdit === "patient" ? "active" : ""} onClick={() => toggle("patient")}>
+          Patient Chat Log
+        </button>
+      </div>
 
-      <div className="default-container mt-3  bg-white" >
-        <div className="clearfix">
-          <div className="rounded  ms-3 me-1 " >
-            <div>
-              <ul className="nav nav-tabs mb-4 " id="patientTabs" role="tablist">
-                <li className="nav-item" role="presentation">
-                  <button
-                    className="nav-link"
-                    style={{ color: isEdit === "md" ? "#F88200" : "grey" }}
-                    onClick={() => toggle("md")}
-                  >
-                    <b>MD Chat Log</b>
-                  </button>
-                </li>
-                <li className="nav-item " role="presentation">
-                  <button
-                    className="nav-link"
-                    style={{ color: isEdit === "patient" ? "#F88200" : "grey" }}
-                    onClick={() => toggle("patient")}
-                  >
-                    <b>Patient Chat Log</b>
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-
-            {isLoading ? (
-              <ChatSkeleton />
-            ) :
-              (isEdit === "md" ? providerCoachMessages : patientCoachMessages).length > 0 ? (
-                <div style={{ maxHeight: "65vh", overflowY: "auto", paddingBottom: "80px" }}>
-                  {(isEdit === "md" ? providerCoachMessages : patientCoachMessages).map((msg, index) => (
-                    <div
-                      key={index}
-                      className={`d-flex flex-column ${msg.sender === userobject_id ? "align-items-end" : "align-items-start"} `}
-                      style={{ width: "100%" }}
-                    >
-                      <div className="d-flex align-items-center" style={{ fontSize: "13px", color: "#666", margin: "2px" }}>
-                        {msg.sender !== userobject_id && (
-                          <>
-                            <img loading="lazy"
-                              src={
-                                senderProfileImage || base_url + (chatParticipantImage)
-                              }
-                              alt="Patient Avatar"
-                              className="rounded-circle me-2"
-                              style={{ width: "35px", height: "35px" }}
-                            />
-                            <b style={{ marginLeft: "5px" }} className="text-black">{msg.senderDetails?.first_name || "Unknown"}</b>
-                            <span className="dotClass mx-1"></span> {formatDate(msg.timestamp, "MM/dd/yyyy hh:mm a")}
-                          </>
-                        )}
-                        {msg.sender === userobject_id && (
-                          <>
-                            {formatDate(msg.timestamp, "MM/dd/yyyy hh:mm a")} <span className="dotClass mx-1"></span> <b className="text-black" >{msg.senderDetails?.first_name || "Unknown"}</b>
-                            <img loading="lazy"
-                              src={base_url + coachImage}
-                              alt="Coach Avatar"
-                              className="rounded-circle ms-2"
-                              style={{ width: "35px", height: "35px" }}
-                            />
-                          </>
-                        )}
-                      </div>
-                      <div
-                        className="d-flex-rounded"
-                        style={{
-                          backgroundColor: msg.sender === userobject_id ? "#D0E5D2" : "#FCF9E4",
-                          padding: "12px 15px",
-                          marginRight: "35px",
-                          marginLeft: "35px",
-                          borderRadius: "8px",
-                          maxWidth: "70%",
-                          wordBreak: "break-word",
-                          whiteSpace: "pre-wrap",
-                        }}
-                      >
-                        <div className="markdown-container">
-                          <ReactMarkdown>{msg.text || ""}</ReactMarkdown>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  <div ref={messagesEndRef} />
+      {isLoading ? (
+        <ChatSkeleton />
+      ) : shown.length > 0 ? (
+        <div className="cm-list">
+          {shown.map((msg, index) => {
+            const mine = msg.sender === userobject_id;
+            const name = nameOf(msg);
+            const avatar = mine ? imageUrl(coachImage) : senderProfileImage || imageUrl(chatParticipantImage);
+            return (
+              <div key={msg._id || index} className={`cm-msg ${mine ? "is-mine" : "is-theirs"}`}>
+                <div className="cm-meta">
+                  <Avatar src={avatar} name={name} />
+                  <b>{name}</b>
+                  <span className="cm-dot" />
+                  <span className="cm-time">{timeOf(msg.timestamp || msg.createdAt)}</span>
                 </div>
-              ) : (
-                <div className="text-center my-5">
-                  No messages yet. Start the conversation!
-                </div>
-              )}
-            {/* Messages Container */}
-            <div
-              style={{
-                position: "fix",
-                bottom: "0",
-                left: "0",
-                width: "100%",
-                backgroundColor: "white"
-              }}
-            >
-              <div className="col-12 d-flex row mb-2 shadow rounded bg-white">
-                <div className="mt-4 ms-1 d-flex align-items-center w-full">
-                  <input
-                    key={isEdit}
-                    type="text"
-                    className="form-control w-100 me-3 p-3 mb-4 rounded bg-gray-200 border-0 chat-msg"
-                    style={{ backgroundColor: "#F1F1F1" }}
-                    placeholder="Write Your Message Here"
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newMessage.trim()) {
-                        handleSendMessage('');
-                        setNewMessage('');
-                        setTimeout(scrollToBottom, 100);
-                      }
-                    }}
-                  />
-                  <div
-                    style={{
-                      backgroundColor: '#F88200',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: '5px',
-                      height: "55%",
-                      padding: '10px',
-                      marginBottom: '24px',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => {
-                      handleSendMessage();
-                      setTimeout(scrollToBottom, 100);
-                    }}
-                  >
-                    <img loading="lazy"
-                      src={Send}
-                      width={30}
-                      height={26}
-                      alt="Send"
-                      style={{ color: 'white' }}
-                    />
+                <div className={`cm-bubble ${mine ? (isEdit === "md" ? "is-md" : "is-patient") : ""}`}>
+                  <div className="markdown-container">
+                    <ReactMarkdown>{msg.text || ""}</ReactMarkdown>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })}
+          <div ref={messagesEndRef} />
         </div>
+      ) : (
+        <div className="text-center my-5">No messages yet. Start the conversation!</div>
+      )}
+
+      <div className="cm-composer">
+        <input
+          key={isEdit}
+          type="text"
+          placeholder="Write Your Message Here"
+          value={newMessage}
+          onChange={(e) => setNewMessage(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") send();
+          }}
+        />
+        <button type="button" className="cm-send" aria-label="Send message" disabled={!newMessage.trim() || !currentChatId} onClick={send}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F88200" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 2 11 13" />
+            <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+          </svg>
+        </button>
       </div>
-    </>
-
-
+    </div>
   );
 };
 

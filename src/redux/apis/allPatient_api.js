@@ -25,6 +25,31 @@ export const patientSlice = createApi({
       query: ({ patientId, month, year }) => `/provider/patients/${patientId}/migraine/month-report?month=${month}&year=${year}`,
       providesTags: ['Patients'],
     }),
+    // Coach > List of Patients > Flag (selected rows).
+    flagPatients: builder.mutation({
+      query: (body) => ({
+        url: `/coach/patients/flag`,
+        method: 'PATCH',
+        body, // { patient_ids: [...], flagged: true, actorId, actorType }
+      }),
+      invalidatesTags: ['Patients'],
+    }),
+    // Coach > Outcome > "Reassign" -> Assign Outcome popup.
+    assignOutcome: builder.mutation({
+      query: ({ patientId, ...body }) => ({
+        url: `/coach/patients/${patientId}/outcomes`,
+        method: 'POST',
+        body, // { questionnaire_name, requested_date: "YYYY-MM-DD", note }
+      }),
+      invalidatesTags: ['Patients'],
+    }),
+    // Coach > Log > Clinical Log: RTM time per category + review sessions ("Room to Annotate").
+    // Expected: { rtm_time: { review_management, chat_reviews, patient_analytic_review, adherence } (seconds),
+    //             annotations: [{ _id, coach_name, patient_name, activity, start, end }] }
+    getClinicalLog: builder.query({
+      query: (patientId) => `/coach/patients/${patientId}/clinical-log`,
+      providesTags: ['Patients'],
+    }),
     // Coach > Patient Engagement: migraine progress for a period ("week" | "month").
     // Returns migraine_days: { count, dates } and weekly_reports[] (period_start, period_end).
     getMigraineProgress: builder.query({
@@ -368,4 +393,4 @@ export const patientSlice = createApi({
   }),
 });
 
-export const { useGetMigraineMonthReportQuery, useGetMigraineProgressQuery, useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;
+export const { useFlagPatientsMutation, useAssignOutcomeMutation, useGetClinicalLogQuery, useGetMigraineMonthReportQuery, useGetMigraineProgressQuery, useUpdateCheckInMutation, useDeleteCheckInMutation, useGetMigraineMonitoringQuery, useGetMigraineDaysByPeriodQuery, useGetAllPatientQuery, useAssignCoachProviderToPatientMutation, useApprovePendingPatientMutation, useGetPatientByIdQuery, useActivatePatientMutation, useGetSignOffPatientsQuery, useUpdatePatientSignOffMutation, useGetAuditLogsQuery, useLazyExportAuditLogsCSVQuery , useGetWatchListedPatientsQuery } = patientSlice;

@@ -1,0 +1,143 @@
+// Coach > Communication — Figma "Communication_MD" / "Communication_Patient".
+.cm {
+  padding: 16px;
+  font-family: "Montserrat", sans-serif;
+
+  &-tabs {
+    display: flex;
+    gap: 24px;
+    border-bottom: 1px solid #bbb;
+    margin-bottom: 16px;
+
+    button {
+      border: 0;
+      background: none;
+      padding: 0 0 4px;
+      font-size: 16px;
+      font-weight: 500;
+      color: #484848;
+      cursor: pointer;
+      &.active {
+        color: #f88200;
+        font-weight: 700;
+      }
+    }
+  }
+
+  &-list {
+    max-height: 60vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-bottom: 16px;
+  }
+
+  &-msg {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: #000;
+
+    b {
+      font-weight: 600;
+    }
+  }
+
+  // Other person: avatar on the far right, "time • name" before it.
+  .is-theirs &-meta {
+    flex-direction: row-reverse;
+  }
+
+  &-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: 0 0 34px;
+
+    &--initial {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #007e9e;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+  }
+
+  &-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #000;
+  }
+
+  &-time {
+    color: #a0a0a0;
+    font-size: 13px;
+  }
+
+  // Bubbles sit between the avatar columns (42px in from the avatar side, 82px from the other).
+  &-bubble {
+    max-width: calc(100% - 124px);
+    padding: 12px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    font-size: 14px;
+    line-height: 1.5;
+    color: #000;
+    word-break: break-word;
+    white-space: pre-wrap;
+    background: #ecf4ed;
+
+    &.is-md { background: #fcf9e4; }
+    &.is-patient { background: #ededed; }
+
+    .markdown-container p:last-child { margin-bottom: 0; }
+  }
+
+  // Width follows the text, up to the space between the avatar columns.
+  .is-mine &-bubble { align-self: flex-start; margin: 0 82px 0 42px; }
+  .is-theirs &-bubble { align-self: flex-end; margin: 0 42px 0 82px; }
+
+  &-composer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 16px;
+    padding: 16px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+
+    input {
+      flex: 1;
+      height: 52px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #f1f1f1;
+      font-size: 16px;
+      outline: none;
+      &::placeholder { color: #7a7a7a; }
+    }
+  }
+
+  &-send {
+    border: 0;
+    background: none;
+    padding: 4px;
+    line-height: 0;
+    cursor: pointer;
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+}

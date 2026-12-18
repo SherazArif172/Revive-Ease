@@ -139,7 +139,7 @@ const ReportFiterCanva = ({
                   <option value="">Select Coach</option>
                   {coachList && coachList.map((coach, index) => (
                     <option key={index} value={`${coach?.last_name} ${coach?.middle_name} ${coach?.first_name}`}>
-                      {coach?.last_name} {coach?.middle_name} {coach?.first_name}
+                      {coach?.first_name} {coach?.middle_name} {coach?.last_name}
                     </option>
                   ))}
                 </select>

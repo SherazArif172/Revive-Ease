@@ -1,13 +1,8 @@
 import React, { useEffect, useState } from "react";
-import DataTable from "../../../../../Components/DataTable/DataTable";
-import Sorticon from "../../../../../assets/icons/sort.png";
-import { customStylesCoachReport } from "../../../../../Components/DataTable/CustomStyle";
 import { useGetPatientByIdQuery } from "../../../../../redux/apis/allPatient_api";
 import { useSelector } from "react-redux";
-import { useDeleteMonitoringHistoryMutation } from "../../../../../redux/apis/md_notes_api";
-import DeleteModal from "../../../../../Components/Modal/DeleteModal";
-import { columnsMonitoringHistory } from "../../../../../Components/DataTable/commonColumn";
 import { TablePagination } from "@mui/material";
+import "./ExportManage.scss";
 
 const CoachReports = () => {
 
@@ -15,23 +10,11 @@ const CoachReports = () => {
   const paginationCoachReport = useSelector((state) => state?.allPatients?.patient?.pagination);
   const patientId = useSelector((state) => state?.allPatients?.patient?.patientData?._id);
 
-  const [rowData, setRowData] = useState();
-  const [deleteModal, setDeleteModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   // eslint-disable-next-line no-unused-vars
   const { data: patientDatas, refetch } = useGetPatientByIdQuery({ id: patientId, graphType: "Login_data", page: currentPage, rowsPerPage: rowsPerPage, currentTab: "coach_report" });
-  const [deleteMonitoringHistory, { isSuccess }] = useDeleteMonitoringHistoryMutation();
-
-  const column = columnsMonitoringHistory({ setDeleteModal, setRowData });
-
-  useEffect(() => {
-    if (isSuccess) {
-      setDeleteModal(false);
-      refetch();
-    }
-  }, [isSuccess]);
 
   useEffect(() => {
     if (patientId) {
@@ -48,61 +31,37 @@ const CoachReports = () => {
     handlePageChange(null, 0);
   };
 
-  const onClose = () => {
-    setDeleteModal(false);
-  };
-
-  const handleDelete = (e) => {
-    e.preventDefault();
-    deleteMonitoringHistory(rowData?._id);
-  };
+  // Figma "Export Management_Coach Report": the coach's report text, newest first.
+  const reports = [...(coachReport?.coach_to_mdreport || [])].sort(
+    (a, b) => new Date(b?.created_on || 0) - new Date(a?.created_on || 0)
+  );
 
   return (
-    <>
-      <div className="py-2">
-        <DataTable
-          className=""
-          customStyles={customStylesCoachReport}
-          columns={column}
-          data={coachReport?.coach_to_mdreport}
-          sortable
-          sortIcon={
-            <>
-              <img loading="lazy" src={Sorticon} />
-            </>
-          }
-        />
-        {paginationCoachReport?.coachToMdreport?.totalRecords > 0 ?
-          <div
-            className="mt-3 mb-5"
-            style={{
-              display: "flex",
-              flexDirection: "row",
-              justifyContent: "end",
-            }}
-          >
-            <TablePagination
-              component="div"
-              count={paginationCoachReport?.coachToMdreport?.totalRecords}
-              page={currentPage - 1}
-              onPageChange={handlePageChange}
-              rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={handleRowsPerPageChange}
-              rowsPerPageOptions={[5, 10, 15, 20]}
-            />
-          </div> : null}
-        <DeleteModal
-          content={"Do you want to delete this?"}
-          deleteModal={deleteModal}
-          onClose={onClose}
-          onConfirm={handleDelete}
-        />
-
-      </div>
-
-    </>
+    <div className="em-reports">
+      {reports.length ? (
+        reports.map((r, i) => (
+          <p key={r?._id || i} className="em-report">
+            {r?.description || r?.report_name || "--"}
+          </p>
+        ))
+      ) : (
+        <p className="em-report em-empty">No coach reports yet.</p>
+      )}
+      {paginationCoachReport?.coachToMdreport?.totalRecords > rowsPerPage ? (
+        <div className="d-flex justify-content-end mt-3">
+          <TablePagination
+            component="div"
+            count={paginationCoachReport?.coachToMdreport?.totalRecords}
+            page={currentPage - 1}
+            onPageChange={handlePageChange}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={handleRowsPerPageChange}
+            rowsPerPageOptions={[5, 10, 15, 20]}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 };
 
 export default CoachReports;
-

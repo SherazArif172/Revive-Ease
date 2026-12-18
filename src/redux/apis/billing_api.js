@@ -311,6 +311,24 @@ export const billingApi = createApi({
                 }
             },
         }),
+        // RTM Dashboard: "Submit for billing" (batch) -> Ready to Bill. No toast: the page shows the Figma success popup.
+        submitRtmForBilling: builder.mutation({
+            query: (body) => ({
+                url: `/billing/update-status`,
+                method: "PATCH",
+                body, // { status: "Ready to Bill", billing_ids: [...], actorId, actorType }
+            }),
+            invalidatesTags: ["RTMBilling", "BillingStatus"],
+        }),
+        // RTM Dashboard: ⋮ > Delete.
+        deleteRtmBilling: builder.mutation({
+            query: ({ billing_id, ...body }) => ({
+                url: `/billing/${billing_id}`,
+                method: "DELETE",
+                body, // { actorId, actorType }
+            }),
+            invalidatesTags: ["RTMBilling"],
+        }),
         getRTMbilling: builder.query({
             query: ({ coach_id, searchText, sortOption, fromDate, toDate, Page = 1, Limit = 100 }) => {
                 const queryParams = new URLSearchParams();
@@ -456,7 +474,10 @@ export const billingApi = createApi({
                         toast.success("Bill re-created successfully!");
                     }
                 } catch (err) {
-                    toast.error(err?.error?.data?.message || "Failed to cancel session.");
+                    // 409 = bill isn't Cancelled; the page then moves it to "Ready to Bill" instead.
+                    if (err?.error?.status !== 409) {
+                        toast.error(err?.error?.data?.message || "Failed to re-create the bill.");
+                    }
                 }
             },
         }),
@@ -502,6 +523,8 @@ export const {
     useReCreateBillingMutation,
     useReUpdateSessionMutation,
     useGetRTMbillingQuery,
+    useSubmitRtmForBillingMutation,
+    useDeleteRtmBillingMutation,
     useGetCreatedBillStatusQuery,
     useUpdatePaymentStatusMutation
 } = billingApi;

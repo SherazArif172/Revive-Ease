@@ -17,6 +17,7 @@ import EngagementMedicineReport from "./EngagemenetMedicineReport";
 import EngagementFactors from "./EngagementFactors";
 import EngagementPatientReport from "./EngagementPatientReport";
 import EngagementWeeklyInsights from "./EngagementWeeklyInsights";
+import MigraineReportCard from "./MigraineReportCard";
 import "./PatientEngagement.scss";
 import ConfirmPopup from "../../../../Components/Modal/ConfirmPopup";
 import { formatDate } from "../../../../utils/dateUtils";
@@ -916,6 +917,9 @@ const PatientEngagement = ({ patientId, providerReportGraph }) => {
             </div>
           </div>
         </div>
+
+        {/* Migraine report (Migraine App patients) */}
+        {isMigraine && <MigraineReportCard patientId={patientId} minDate={minDate} maxDate={maxDate} />}
 
         {/* Reports */}
         <div className="pe-card pe-reports">

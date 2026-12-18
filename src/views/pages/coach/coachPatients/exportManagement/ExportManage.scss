@@ -1,0 +1,237 @@
+// Coach > Export Management — Figma "Export Management_MD Report".
+.em-wrap {
+  padding: 16px;
+  font-family: "Montserrat", sans-serif;
+}
+
+.em-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid #bbb;
+  margin-bottom: 20px;
+  padding-left: 8px;
+
+  button {
+    border: 0;
+    background: none;
+    padding: 0 0 4px;
+    font-size: 16px;
+    font-weight: 500;
+    color: #484848;
+    cursor: pointer;
+    &.active {
+      color: #f88200;
+      font-weight: 700;
+    }
+  }
+}
+
+.em {
+  font-family: "Montserrat", sans-serif;
+  color: #000;
+
+  p { margin: 0; }
+
+  &-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  &-sub {
+    font-size: 11px;
+    margin-top: 4px !important;
+  }
+
+  &-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    cursor: pointer;
+
+    input {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      border: 1px solid #484848;
+      border-radius: 3px;
+      background: #fff;
+      position: relative;
+      cursor: pointer;
+      flex: 0 0 18px;
+
+      &:checked {
+        background: #007e9e;
+        border-color: #007e9e;
+      }
+      &:checked::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 1px;
+        width: 5px;
+        height: 10px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+    }
+  }
+
+  &-select-all {
+    font-size: 11px;
+    margin: 34px 0 0 6px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #d6d6d6;
+  }
+
+  &-section {
+    padding: 20px 10px 14px;
+    border-bottom: 1px solid #eeeeee;
+  }
+
+  &-body {
+    margin: 20px 0 0 36px;
+  }
+
+  &-field {
+    font-size: 13px;
+    line-height: 21px;
+
+    b { font-weight: 600; }
+  }
+
+  &-summary-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-left: 26px !important;
+  }
+
+  &-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 24px;
+    margin-top: 24px;
+
+    // Cancel + the CSV download button (Figma sizes, no icon).
+    .em-btn,
+    .add-practs-btn {
+      min-width: 120px;
+      height: 50px;
+      padding: 0 40px;
+      border-radius: 4px;
+      font-family: "Inter", sans-serif;
+      font-size: 16px;
+      font-weight: 500 !important;
+      margin: 0 !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .em-btn.outline {
+      background: #fff;
+      color: #f88200;
+      border: 1px solid #f88200;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+    }
+    .add-practs-btn {
+      background: #f88200;
+      color: #fff;
+      border: 0;
+    }
+    .fa-file-csv { display: none; }
+  }
+}
+
+// Billing Reports
+.em {
+  &-label {
+    font-size: 12px;
+    color: #484848;
+    margin-bottom: 4px !important;
+  }
+
+  &-dates {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 16px;
+  }
+
+  &-date {
+    width: 253px;
+    height: 46px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  &-card {
+    background: #f0f0f0;
+    border-radius: 4px;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: #484848;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+
+    div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+    strong {
+      font-size: 22px;
+      font-weight: 700;
+      color: #000;
+    }
+  }
+
+  &-table {
+    border: 1px solid #e4e4e4;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  &-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: #197ab1;
+    text-decoration: underline;
+    font-size: 14px;
+    cursor: pointer;
+    &:disabled { color: #a6a6a6; cursor: default; }
+  }
+}
+
+// Coach Report: report text under a divider.
+.em-reports {
+  border-top: 1px solid #eee;
+  padding-top: 20px;
+  font-family: "Montserrat", sans-serif;
+}
+.em-report {
+  font-size: 16px;
+  line-height: 24px;
+  color: #1f2a37;
+  white-space: pre-wrap;
+  margin: 0 0 20px !important;
+}
+.em-empty { color: #7a7a7a; font-size: 14px; }

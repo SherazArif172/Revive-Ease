@@ -18,7 +18,7 @@ import { columnsClinicDetailAdmin } from "../../../../Components/DataTable/commo
 import { customStylesCoachPatients } from "../../../../Components/DataTable/CustomStyle";
 import FilterCanvas from "../../../../Components/DataTable/FilterCanva";
 import { matchesInsuranceProduct } from "../../../../utils/patientFilter";
-import { useGetAllPatientQuery } from "../../../../redux/apis/allPatient_api";
+import { useFlagPatientsMutation, useGetAllPatientQuery } from "../../../../redux/apis/allPatient_api";
 import { useCreateSessionMutation } from "../../../../redux/apis/billing_api";
 import { useUpdateRoleMutation } from "../../../../redux/apis/role_api";
 import { setBillingTab } from "../../../../redux/reducers/billingReducer";
@@ -86,6 +86,30 @@ const CoachPatient = () => {
   const [selectedPatients, setSelectedPatients] = useState([]);
   const [clearSelection, setClearSelection] = useState(false);
   const [flagStep, setFlagStep] = useState(null); // null | "confirm" | "success"
+  const [flagPatients, { isLoading: flagging }] = useFlagPatientsMutation();
+  // Every selected patient already flagged -> the button unflags them; otherwise it flags only the unflagged ones.
+  const unflagMode = selectedPatients.length > 0 && selectedPatients.every((p) => p?.is_flagged);
+  const confirmFlag = async () => {
+    if (flagging) return;
+    const targets = unflagMode ? selectedPatients : selectedPatients.filter((p) => !p?.is_flagged);
+    try {
+      await flagPatients({
+        patient_ids: targets.map((p) => p?._id).filter(Boolean),
+        flagged: !unflagMode,
+        actorId: id,
+        actorType: userType,
+      }).unwrap();
+      setFlagStep("success");
+      refetchPatients();
+    } catch (err) {
+      setFlagStep(null);
+      toast.error(err?.data?.message || "Couldn't flag the selected patients.");
+    }
+  };
+  // Flagged patients get the light pink row from the Figma.
+  const flaggedRowStyles = [
+    { when: (row) => !!(row?.is_flagged || row?.flagged), style: { backgroundColor: "#FDF8F6" } },
+  ];
 
   const [tempFilter, setTempFilter] = useState({
     registrationDateFrom: null,
@@ -397,7 +421,7 @@ const CoachPatient = () => {
               }}
             >
               <img loading="lazy" src={FlagIcon} height={12} width={12} alt="" />
-              <span>Flag</span>
+              <span>{unflagMode ? "Unflag" : "Flag"}</span>
             </button>
           </div>
         </div>
@@ -432,6 +456,7 @@ const CoachPatient = () => {
                 selectableRows
                 selectableRowsHighlight
                 onSelectedRowsChange={({ selectedRows }) => setSelectedPatients(selectedRows)}
+                conditionalRowStyles={flaggedRowStyles}
                 clearSelectedRows={clearSelection}
                 data={paginatedData}
                 progressPending={allPatientsLoading}
@@ -660,15 +685,15 @@ const CoachPatient = () => {
       <ConfirmPopup
         visible={flagStep === "confirm"}
         variant="danger"
-        message="Mark the selected patients as flagged?"
+        message={unflagMode ? "Remove the flag from the selected patients?" : "Mark the selected patients as flagged?"}
         onCancel={() => setFlagStep(null)}
-        onConfirm={() => setFlagStep("success")}
+        onConfirm={confirmFlag}
       />
       <ConfirmPopup
         visible={flagStep === "success"}
         mode="success"
         variant="danger"
-        message="Selected patient were successfully marked as flagged."
+        message={unflagMode ? "Selected patient were successfully unflagged." : "Selected patient were successfully marked as flagged."}
         onCancel={() => {
           setFlagStep(null);
           setSelectedPatients([]);

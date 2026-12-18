@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import DataTable from "../../../../Components/DataTable/DataTable";
-import { useGetBillingAgainQuery, useReCreateBillingMutation, useReUpdateSessionMutation } from '../../../../redux/apis/billing_api';
+import { useGetBillingAgainQuery, useReCreateBillingMutation, useReUpdateSessionMutation, useUpdateStatusMutation } from '../../../../redux/apis/billing_api';
+import { toast } from 'react-toastify';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { customStylesCreateBilling } from '../../../../Components/DataTable/CustomStyle';
@@ -24,7 +25,11 @@ const EditBill = () => {
     // Get patientId from navigation state if available, otherwise use Redux
     const patientId = locationState?.patientId || reduxPatientId;
     // Get billing_id from navigation state (could be the state value directly or in an object)
-    const billingId = locationState?.billingId || (typeof locationState === 'string' ? locationState : null) || locationState;
+    // Only a string id may go in the URL (an object became "[object Object]" -> 400).
+    const rawBillingId = typeof locationState === 'string'
+        ? locationState
+        : (locationState?.billingId ?? locationState?.billing_id ?? locationState?._id);
+    const billingId = typeof rawBillingId === 'string' && rawBillingId ? rawBillingId : undefined;
     const actorType = useSelector((state) => state?.user?.userType);
     const actorId = useSelector((state) => state?.user?.id);
     const navigate = useNavigate();
@@ -73,6 +78,11 @@ const EditBill = () => {
     );
     const [reUpdateSession, { isSuccess }] = useReUpdateSessionMutation();
     const [reCreateBilling, { isSuccess: reCreateSuccess }] = useReCreateBillingMutation();
+    const [updateStatus] = useUpdateStatusMutation();
+    // Current bill status from the getretry response.
+    const billStatus = reduxBillingAgainData?.cancelledBill?.status
+        ?? reduxBillingAgainData?.billing?.status
+        ?? reduxBillingAgainData?.status;
 
     const formatTime = (timeInSeconds) => {
         const hours = Math.floor(timeInSeconds / 3600);
@@ -231,7 +241,32 @@ const EditBill = () => {
             sessionStatus: "Session Submitted",
             billing_comments: billComments?.trim() || undefined,
         };
-        reCreateBilling(payload);
+        const comments = billComments?.trim();
+        // A Pending (or other non-cancelled) bill is moved on with update-status, not retry.
+        const moveToReady = async () => {
+            try {
+                await updateStatus({ status: "Ready to Bill", billing_id: billingId, actorId, actorType }).unwrap();
+                setConfirmModal(false);
+                refetch();
+                navigate(-1);
+            } catch (e) {
+                // updateStatus already shows the error toast.
+            }
+        };
+        if (billStatus && billStatus !== "Cancelled") {
+            moveToReady();
+            return;
+        }
+        // Retry needs a Cancelled bill + comments.
+        if (!comments) {
+            toast.error("Please enter billing comments.");
+            return;
+        }
+        reCreateBilling(payload)
+            .unwrap()
+            .catch((err) => {
+                if (err?.status === 409) moveToReady(); // backend says the bill isn't Cancelled
+            });
     };
 
     const handleBack = () => {

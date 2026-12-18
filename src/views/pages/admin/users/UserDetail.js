@@ -135,7 +135,7 @@ const UserDetail = () => {
               className="rounded-circle ms-2"
             />
           </div>
-          <div className="profile-name">{`${state?.last_name} ${state?.middle_name.charAt(0).toUpperCase()} ${state?.first_name}`}</div>{" "}
+          <div className="profile-name">{`${state?.first_name} ${state?.middle_name.charAt(0).toUpperCase()} ${state?.last_name}`}</div>{" "}
           <span className="mx-2 divider">|</span>{" "}
           <div>
             <img loading="lazy" src={MessageIcon} height={12} width={18} />{" "}

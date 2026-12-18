@@ -53,7 +53,7 @@ export const NotificationProvider = ({ children }) => {
 
             return {
                 patientId: patient._id,
-                patientName: `${patient.last_name} ${patient.middle_name || ""} ${patient.first_name}`.trim(),
+                patientName: `${patient.first_name} ${patient.middle_name || ""} ${patient.last_name}`.trim(),
                 patientEmail: patient.email,
                 clinicId: patient.clinic_id,
                 patientCode: patient.patient_id,

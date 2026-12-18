@@ -1,250 +1,179 @@
 import React from "react";
-import DataTable from "../../../../Components/DataTable/DataTable";
 import { useSelector } from "react-redux";
-// import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
+import { Cell, Pie, PieChart } from "recharts";
+import DataTable from "../../../../Components/DataTable/DataTable";
 import Sorticon from "../../../../assets/icons/sort.png";
+import { useGetClinicalLogQuery } from "../../../../redux/apis/allPatient_api";
+import "./Log.scss";
 
-const ClinicalLogs = ({  providerMedicineShow , patientDetailLoading}) => {
-  // const dataGraph = [
-  //   { name: "Group A", value: 16 },
-  //   { name: "Group B", value: 16 },
-  //   { name: "Group C", value: 16 },
-  //   { name: "Group D", value: 52 },
-  // ];
-  // const COLORS = ["#B15151", "#ABA038", "#293C7F", "#3D7E63"];
-  // const RADIAN = Math.PI / 180;
-  // const renderCustomizedLabel = ({
-  //   cx,
-  //   cy,
-  //   midAngle,
-  //   innerRadius,
-  //   outerRadius,
-  //   percent,
-  // }) => {
-  //   const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-  //   const x = cx + radius * Math.cos(-midAngle * RADIAN);
-  //   const y = cy + radius * Math.sin(-midAngle * RADIAN);
-  //   const textAnchor = x > cx ? "start" : "end";
-  //   const fontSize = percent > 0.2 ? 14 : 12;
-  //   return (
-  //     <text
-  //       x={x}
-  //       y={y}
-  //       fill="white"
-  //       textAnchor={textAnchor}
-  //       dominantBaseline="central"
-  //       fontSize={fontSize}
-  //     >
-  //       {`${(percent * 100).toFixed(0)}%`}
-  //     </text>
-  //   );
-  // };
-  // eslint-disable-next-line no-unused-vars
+// Coach > Log > Clinical Log (Figma "Log_Clinical Log"): RTM Time Spent pie,
+// Room to Annotate review cards and the Medicine Management table.
 
-  const patientData = useSelector((state) => state?.allPatients?.patient?.patientData?.medicalInfo);
+const RTM_PARTS = [
+  ["review_management", "Review Management", "#B15151"],
+  ["chat_reviews", "Chat Reviews", "#ABA03B"],
+  ["patient_analytic_review", "Patient Analytic Review", "#293C7F"],
+  ["adherence", "Adherence", "#3D7E63"],
+];
 
-  const medicineDetails = patientData?.flatMap((entry) =>
-    entry?.diseases?.flatMap((disease) => disease?.medicine_details || []) || []
-  ) || [];
-  
-  const medicineFeel = patientData?.flatMap((entry) =>
-    entry?.diseases?.flatMap((disease) => disease?.med_feel || []) || []
-  ) || [];
+// White % label inside each slice.
+const RADIAN = Math.PI / 180;
+const sliceLabel = ({ cx, cy, midAngle, outerRadius, percent }) => {
+  if (percent < 0.04) return null;
+  const r = outerRadius * 0.6;
+  return (
+    <text
+      x={cx + r * Math.cos(-midAngle * RADIAN)}
+      y={cy + r * Math.sin(-midAngle * RADIAN)}
+      fill="#fff"
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={14}
+      fontWeight={600}
+    >
+      {`${Math.round(percent * 100)}%`}
+    </text>
+  );
+};
 
-  const combinedFeel = medicineFeel?.length > 0 && medicineFeel.every(feel => feel != null) 
-    ? Object.assign({}, ...medicineFeel.filter(feel => feel != null)) 
-    : {};
+// "Jane Marie" -> "JM"; "Kate Smart" -> "K.Smart".
+const initials = (name = "") => name.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join("");
+const shortName = (name = "") => {
+  const parts = name.split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? `${parts[0][0].toUpperCase()}.${parts[parts.length - 1]}` : parts[0] || "";
+};
+const clock = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}` : "--";
+};
 
-  const combinedMedicineData = medicineDetails?.length > 0 
-    ? medicineDetails.map((detail) => ({
-        ...detail,
-        ...combinedFeel
-      }))
-    : [];
-  
-  const customStyles = {
-    rows: {
-      style: {
-        minHeight: "50px",
-        fontSize: "13px",
-        paddingLeft: "18px",
-        fontWeight: "600",
-        "&:last-of-type": {
-          borderBottomLeftRadius: "20px",
-          borderBottomRightRadius: "20px",
-        },
-        "&.rdt-selected": {
-          backgroundColor: "red",
-          paddingRight: "48px",
-        },
-      },
+const TABLE_STYLES = {
+  headRow: { style: { backgroundColor: "#007E9E", minHeight: "48px", borderBottom: "none" } },
+  headCells: {
+    style: {
+      color: "#fff",
+      fontFamily: "Montserrat, sans-serif",
+      fontSize: "14px",
+      fontWeight: 500,
+      paddingLeft: "16px",
+      paddingRight: "12px",
+      borderRight: "0.5px solid #fff",
     },
-    headCells: {
-      style: {
-        color: "white",
-        lineHeight: "21px",
-        fontSize: "13px",
-        fontWeight: "600",
-        paddingLeft: "18px",
-        paddingRight: "18px",
-        borderRight: "1px solid white",
-      },
+  },
+  rows: {
+    style: {
+      minHeight: "41px",
+      color: "#626262",
+      fontFamily: "Montserrat, sans-serif",
+      fontSize: "14px",
+      fontWeight: 500,
+      "&:not(:last-of-type)": { borderBottom: "1px solid #e4e4e4" },
     },
-    cells: {
-      style: {
-        paddingLeft: "8px",
-        paddingRight: "8px",
-      },
-    },
-  };
+  },
+  cells: { style: { paddingLeft: "16px", paddingRight: "12px" } },
+};
 
+const ClinicalLogs = ({ patientId, patientDetailLoading }) => {
+  const medicalInfo = useSelector((state) => state?.allPatients?.patient?.patientData?.medicalInfo);
+  const { data: logRes, isFetching: logLoading, isError: logError } = useGetClinicalLogQuery(patientId, { skip: !patientId });
+  const log = logRes?.data ?? logRes;
+
+  // RTM Time Spent: seconds per category -> pie slices (only non-zero ones are drawn).
+  const rtm = RTM_PARTS.map(([key, name, fill]) => ({ name, fill, value: Number(log?.rtm_time?.[key]) || 0 }));
+  const hasRtm = rtm.some((p) => p.value > 0);
+  const annotations = Array.isArray(log?.annotations) ? log.annotations : [];
+
+  // Medicine Management: each medicine row + how the meds make the patient feel.
+  const medicineDetails =
+    medicalInfo?.flatMap((entry) => entry?.diseases?.flatMap((d) => d?.medicine_details || []) || []) || [];
+  const medicineFeel = medicalInfo?.flatMap((entry) => entry?.diseases?.flatMap((d) => d?.med_feel || []) || []) || [];
+  const combinedFeel = Object.assign({}, ...medicineFeel.filter((f) => f != null));
+  const medicines = medicineDetails.map((detail) => ({ ...detail, ...combinedFeel }));
 
   const columns = [
     {
       name: "Medicine Name",
-      selector: (row) => {
-        const fullName = row?.dosage && row.dosage.trim() !== "" ? `${row?.medicine_name}-${row?.dosage}` : `${row?.medicine_name}`;
-        if (fullName?.length > 20) {
-          return (
-            <div
-              title={fullName}
-              style={{
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {fullName}
-            </div>
-          );
-        }
-        return fullName;
+      selector: (row) => (row?.dosage?.trim() ? `${row?.medicine_name} -${row.dosage}` : row?.medicine_name || "--"),
+      cell: (row) => {
+        const name = row?.dosage?.trim() ? `${row?.medicine_name} -${row.dosage}` : row?.medicine_name || "--";
+        return <span title={name} className="lg-ellipsis">{name}</span>;
       },
       sortable: true,
-    },    
-    {
-      name: "Medicine Type",
-      selector: (row) => row?.medicine_type,
-      sortable: true,
     },
-    {
-      name: "Duration",
-      selector: (row) => row?.duration_medicine_routine,
-      sortable: true,
-    },
-    {
-      name: "Medicine Goals",
-      selector: (row) => row?.medication_goal,
-      sortable: true,
-    },
-    {
-      name: "Meds Make Me Feel?",
-      selector: (row) => row?.feel_range,
-      sortable: true,
-    },
+    { name: "Medicine Type", selector: (row) => row?.medicine_type || "--", sortable: true },
+    { name: "Duration", selector: (row) => row?.duration_medicine_routine || "--", sortable: true },
+    { name: "Medicine Goals", selector: (row) => row?.medication_goal || "--", sortable: true },
+    { name: "Meds Make Me Feel?", selector: (row) => row?.feel_range || "--", sortable: true },
   ];
 
-  // const reviewItems = [
-  //   { className: "box-color-1", text: "Review Management" },
-  //   { className: "box-color-2", text: "Chat Reviews" },
-  //   { className: "box-color-3", text: "Patient Analytic Review" },
-  //   { className: "box-color-4", text: "Adherence" },
-  // ];
-
   return (
-    <>
-
-      <div className="default-container ps-3 mt-3  bg-white">
-        {/* {!providerMedicineShow && (
-          <div className="row ">
-            <div
-              className="col-12 "
-              style={{
-                border: "1px solid #D6D6D6",
-                height: "250px",
-                borderRadius: "8px",
-              }}
+    <div className="lg">
+      {/* RTM Time Spent */}
+      <div className="lg-card">
+        <p className="lg-title">RTM Time Spent</p>
+        <div className="lg-rtm">
+          <PieChart width={224} height={224}>
+            <Pie
+              data={hasRtm ? rtm.filter((p) => p.value > 0) : [{ name: "No Data", value: 1, fill: "#D3D3D3" }]}
+              dataKey="value"
+              cx="50%"
+              cy="50%"
+              outerRadius={111}
+              labelLine={false}
+              label={hasRtm ? sliceLabel : false}
+              stroke="none"
+              isAnimationActive={false}
             >
-              <div className="mt-2">
-                <strong className="graph-text fs-14 pt-2">RTM Time Spent</strong>
+              {(hasRtm ? rtm.filter((p) => p.value > 0) : [{ fill: "#D3D3D3" }]).map((p, i) => (
+                <Cell key={i} fill={p.fill} />
+              ))}
+            </Pie>
+          </PieChart>
+          <div className="lg-legend">
+            {RTM_PARTS.map(([key, name, color]) => (
+              <div key={key} className="lg-legend-item">
+                <span style={{ background: color }} />
+                {name}
               </div>
-
-              <div
-                className="d-flex align-items-center mx-2 mt-2"
-                style={{ height: "180px" }}
-              >
-                <div
-                  className="pie-chart-container"
-                  style={{ flex: 0.3, height: "100%", width: "50%" }}
-                >
-                  <ResponsiveContainer
-                    width="100%"
-                    height="100%"
-                    className="mt-3"
-                  >
-                    <PieChart width={400} height={400}>
-                      <Pie
-                        data={dataGraph}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={renderCustomizedLabel}
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        {dataGraph.map((entry, index) => (
-                          <Cell
-                            key={`cell-${index}`}
-                            fill={COLORS[index % COLORS.length]}
-                          />
-                        ))}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div
-                  className="review-management-text px-5 ms-3 my-5"
-                  style={{ flex: "0 0 auto", width: "50%" }}
-                >
-                  {reviewItems.map((item, index) => (
-                    <div
-                      key={index}
-                      style={{ display: "flex", alignItems: "center" }}
-                    >
-                      <div className={item.className}></div>
-                      <p className="log-text-room m-0 p-0  fs-14">{item.text}</p>
-                    </div>
-                  ))}
-                </div>
-
-              </div>
-            </div>
-          </div>
-        )} */}
-        <div className="row">
-          <div className="col-12">
-          {!providerMedicineShow && (  <p className="log-text-room fw-bold  mt-3">How medicine makes me feel ?</p>)}
-            <div className={`${providerMedicineShow ? "" : "mt-4"}`}>
-              <div className="">
-                <DataTable
-                  columns={columns}
-                  data={Array.isArray(combinedMedicineData) ? combinedMedicineData : []}
-                  customStyles={customStyles}
-                  progressPending = {patientDetailLoading}
-                  responsive={true}
-                  sortIcon={
-                    <>
-                      <img loading="lazy" src={Sorticon} alt="" />
-                    </>
-                  }
-                />
-              </div>
-            </div>
+            ))}
           </div>
         </div>
+        {!logLoading && !hasRtm && (
+          <p className="lg-empty">{logError ? "Couldn't load RTM time." : "No RTM time logged yet."}</p>
+        )}
       </div>
-    </>
+
+      {/* Room to Annotate */}
+      <div className="lg-card">
+        <p className="lg-title">Room to Annotate</p>
+        {annotations.length ? (
+          <div className="lg-notes">
+            {annotations.map((a, i) => (
+              <div key={a?._id || i} className="lg-note">
+                <p>{`Coach ${initials(a?.coach_name)} reviewed ${shortName(a?.patient_name)}${a?.activity ? ` (${a.activity})` : ""}`}</p>
+                <p>{`Time: ${clock(a?.start)} - ${clock(a?.end)}`}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="lg-empty">{logLoading ? "Loading…" : logError ? "Couldn't load reviews." : "No reviews yet."}</p>
+        )}
+      </div>
+
+      {/* Medicine Management */}
+      <p className="lg-heading">Medicine Management</p>
+      <div className="lg-table">
+        <DataTable
+          columns={columns}
+          data={medicines}
+          customStyles={TABLE_STYLES}
+          progressPending={patientDetailLoading}
+          responsive
+          sortIcon={<img loading="lazy" src={Sorticon} alt="" />}
+        />
+      </div>
+    </div>
   );
 };
+
 export default ClinicalLogs;

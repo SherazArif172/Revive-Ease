@@ -304,7 +304,7 @@ export const createColumnsPatient = ({
   //  - Clinic Admin > List of Patients: adds DOB, Diagnosis, Provider, Clinic Name, Status
   const isAdminView = userType === "admin" || userType === "sub admin";
   const fullName = (p) =>
-    `${p?.last_name || ""} ${p?.middle_name?.charAt(0)?.toUpperCase() || ""} ${p?.first_name || ""}`.trim();
+    `${p?.first_name || ""} ${p?.middle_name?.charAt(0)?.toUpperCase() || ""} ${p?.last_name || ""}`.trim();
   const coachColumn = {
     name: (
       <span
@@ -338,7 +338,7 @@ export const createColumnsPatient = ({
       cell: row => (
         <div title={row?.first_name} data-tag="allowRowEvents" className={isAdminView ? "d-flex align-items-center" : undefined}>
           {isAdminView ? <img loading="lazy" src={UserIcon} className="me-2" alt="" /> : null}
-          {`${row.last_name || ""} ${row.middle_name?.charAt(0)?.toUpperCase() || ""} ${row.first_name || ""}`}
+          {`${row.first_name || ""} ${row.middle_name?.charAt(0)?.toUpperCase() || ""} ${row.last_name || ""}`}
 
         </div>
       ),
@@ -432,8 +432,8 @@ export const createColumnsPatient = ({
           ),
           selector: "provider.last_name", // <-- string for sorting
           cell: row => (
-            <span title={`${row?.provider?.last_name || ""} ${row?.provider?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.provider?.first_name || ""}`} data-tag="allowRowEvents">
-              {`${row?.provider?.last_name || ""} ${row?.provider?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.provider?.first_name || ""}`}
+            <span title={`${row?.provider?.first_name || ""} ${row?.provider?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.provider?.last_name || ""}`} data-tag="allowRowEvents">
+              {`${row?.provider?.first_name || ""} ${row?.provider?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.provider?.last_name || ""}`}
             </span>
           ),
           sortField: "provider.last_name",
@@ -968,7 +968,7 @@ export const columnsUserList = ({
             onClick={() => navigateUserDetail(row)}
           >
             {`${row?.md_type ? `${row.md_type}.` : ""}`}
-            {`${row?.last_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.first_name || ""}`}
+            {`${row?.first_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.last_name || ""}`}
           </div>
         </div>
       ),
@@ -1643,7 +1643,7 @@ export const columnsClinicDetails = ({ setCloneUser, setFormData, setUpdateUser,
       const middleInitial = row?.middle_name?.charAt(0)?.toUpperCase() || "";
       const firstName = row?.first_name || "";
 
-      return `${mdType} ${lastName} ${middleInitial} ${firstName}`.trim();
+      return `${mdType} ${firstName} ${middleInitial} ${lastName}`.trim();
     },
 
     sortable: true,
@@ -1770,7 +1770,19 @@ export const columnsClinicDetailAdmin = ({ setQuestionaryModal, setRowData, sort
         Patient Name{sortField === 'last_name'}
       </span>
     ),
-    selector: (row) => `${row?.last_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.first_name || ""}`,
+    selector: (row) => `${row?.first_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.last_name || ""}`,
+    // Flagged patients get a red flag after the name.
+    cell: (row) => (
+      <span data-tag="allowRowEvents" className="d-inline-flex align-items-center gap-2">
+        {`${row?.first_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.last_name || ""}`.replace(/\s+/g, " ").trim()}
+        {row?.is_flagged ? (
+          <svg data-tag="allowRowEvents" width="12" height="13" viewBox="0 0 12 13" fill="#D21F1F" aria-label="Flagged">
+            <title>Flagged</title>
+            <path d="M1 0.5a0.75 0.75 0 0 1 0.75 0.75V1.5h8.6a0.5 0.5 0 0 1 0.4 0.8L8.9 4.75l1.85 2.45a0.5 0.5 0 0 1-0.4 0.8H1.75v4.25a0.75 0.75 0 0 1-1.5 0V1.25A0.75 0.75 0 0 1 1 0.5Z" />
+          </svg>
+        ) : null}
+      </span>
+    ),
     sortField: 'last_name',
     sortable: true,
   },
@@ -1791,7 +1803,7 @@ export const columnsClinicDetailAdmin = ({ setQuestionaryModal, setRowData, sort
         Provider{sortField === 'provider.last_name'}
       </span>
     ),
-    selector: (row) => `${row?.provider?.last_name ? row?.provider?.last_name : ""} ${row?.provider?.middle_name ? row?.provider?.middle_name?.charAt(0)?.toUpperCase() : ""} ${row?.provider?.first_name ? row?.provider?.first_name : ""}`,
+    selector: (row) => `${row?.provider?.first_name ? row?.provider?.first_name : ""} ${row?.provider?.middle_name ? row?.provider?.middle_name?.charAt(0)?.toUpperCase() : ""} ${row?.provider?.last_name ? row?.provider?.last_name : ""}`,
     sortField: 'provider.last_name',
     sortable: true,
   },
@@ -2102,7 +2114,7 @@ export const CustomSortIcon = ({ column, sortBy, sortOrder, handleSort }) => {
 export const auditLogColumns = [
   {
     name: 'User Name',
-    selector: row => row.actorId ? `${row.actorId.last_name || ''} ${row.actorId.middle_name?.charAt(0)?.toUpperCase() || ''} ${row.actorId.first_name || ''}`.trim() + `${row.actorId.clinic_name || ''}` : '',
+    selector: row => row.actorId ? `${row.actorId.first_name || ''} ${row.actorId.middle_name?.charAt(0)?.toUpperCase() || ''} ${row.actorId.last_name || ''}`.trim() + `${row.actorId.clinic_name || ''}` : '',
     sortField: 'actorId',
   },
   {
@@ -2138,7 +2150,7 @@ export const auditLogColumns = [
 
 
       const otherData = [
-        lastName, firstName, clinicName, invoiceNumber, templateName,
+        firstName, lastName, clinicName, invoiceNumber, templateName,
         Chilltitle, billingPolicy, deleteLearn, deleteRTM,
         deleteTask, approval, diagnosis, taskdetails, mdNotes, monthBilling, chatMdNOtes
       ].filter(Boolean).join(' ');

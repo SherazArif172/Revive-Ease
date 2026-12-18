@@ -327,3 +327,109 @@ $pe-grey: #484848;
     }
   }
 }
+
+// Migraine report (Figma): Weekly / Monthly calendar of migraine, limited-activity and med days.
+.pe-migraine {
+  gap: 16px;
+
+  &-bar {
+    align-items: center;
+  }
+
+  &-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    font-size: 13px;
+    color: #484848;
+
+    i {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: -3px;
+      &.is-migraine { background: #d5ede6; }
+      &.is-limited { background: #f88200; }
+      &.is-med { border: 2px solid #6e56cf; }
+    }
+  }
+
+  &-week {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #f88200;
+    font-size: 14px;
+    font-weight: 600;
+
+    button {
+      border: 0;
+      background: none;
+      padding: 0;
+      line-height: 0;
+      cursor: pointer;
+      &:disabled { opacity: 0.35; cursor: default; }
+    }
+    img { height: 14px; }
+  }
+
+  &-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  &-stat {
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: #484848;
+    font-size: 14px;
+
+    strong {
+      display: block;
+      color: #000;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    &.is-migraine { background: #d5ede6; }
+    &.is-limited { background: #f1f4f5; }
+    &.is-med { background: #f1eefc; }
+  }
+
+  &-error {
+    color: #dc3545;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  &-cal {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: 14px;
+    text-align: center;
+    font-size: 16px;
+    color: #000;
+  }
+
+  &-head {
+    font-size: 14px;
+    color: #484848;
+  }
+
+  &-day {
+    width: 36px;
+    height: 36px;
+    margin: 0 auto;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &.is-migraine { background: #d5ede6; font-weight: 700; }
+    &.is-limited { background: #f88200; color: #fff; font-weight: 700; }
+    &.is-med { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6e56cf; font-weight: 700; }
+  }
+}

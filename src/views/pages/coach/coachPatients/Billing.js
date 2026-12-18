@@ -1,20 +1,15 @@
-import {
-  CCloseButton,
-  CModal,
-  CModalBody,
-  COffcanvas,
-  COffcanvasBody,
-  COffcanvasHeader,
-  COffcanvasTitle,
-} from "@coreui/react";
+import { CModal, CModalBody } from "@coreui/react";
 import React, { useEffect, useState } from "react";
 import DataTable from "../../../../Components/DataTable/DataTable";
-import Dateicon from "../../../../assets/icons/calendar-new.png";
 import Sorticon from "../../../../assets/icons/sort.png";
 import DatePicker from "react-datepicker";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { useGetBillingAssignedCptQuery } from "../../../../redux/apis/billing_api";
+import {
+  useGetBillingAssignedCptQuery,
+  useMarkSessionsReadyToBillMutation,
+  useUpdateStatusMutation,
+} from "../../../../redux/apis/billing_api";
 import { formatDate } from "../../../../utils/dateUtils";
 import Edit from "../../../../assets/icons/edit.png";
 import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
@@ -65,32 +60,17 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
   const passCoachId = coachIfExist ? coachIfExist : coach_id;
   const canEditBill = userType === "coach";
   const navigate = useNavigate();
-  const [visible, setVisible] = useState(false);
-  const [timerPauseModal, setTimerPauseModal] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState("All");
-  const [startDate, setStartDate] = useState(null);
-  const [payloadStartDate, setPayloadStartDate] = useState(null);
-  const [endDate, setEndDate] = useState(null);
-  const [payloadEndDate, setPayloadEndDate] = useState(null);
-  // Ready for Billing flow: select Pending rows -> Ready for Billing -> confirm -> success
+  // Selected rows -> "Ready for Billing" (Pending rows) or "Mark as Billed" (Ready to Bill rows).
   const [selectedBills, setSelectedBills] = useState([]);
   const [clearSelection, setClearSelection] = useState(false);
   const [readyStep, setReadyStep] = useState(null); // null | "confirm" | "success"
-  const [readyIds, setReadyIds] = useState([]); // rows marked in this session
+  const [billedOpen, setBilledOpen] = useState(false);
+  const [billedDate, setBilledDate] = useState(new Date());
+  const [markReady, { isLoading: markingReady }] = useMarkSessionsReadyToBillMutation();
+  const [updateStatus, { isLoading: markingBilled }] = useUpdateStatusMutation();
 
-  // Build query object conditionally
-  const queryParams = {
-    patient_id: patientId, 
-    coach_id: passCoachId
-  };
-  
-  if (payloadStartDate) {
-    queryParams.startDate = formatDate(payloadStartDate, "yyyy-MM-dd");
-  }
-  
-  if (payloadEndDate) {
-    queryParams.endDate = formatDate(payloadEndDate, "yyyy-MM-dd");
-  }
+  const queryParams = { patient_id: patientId, coach_id: passCoachId };
 
   // eslint-disable-next-line no-unused-vars
   const { data: billData, refetch, isLoading } = useGetBillingAssignedCptQuery(queryParams, { refetchOnMountOrArgChange: true });
@@ -110,26 +90,13 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
     }
   }, [pauseTimer, isCallLogAdd, refetch]);
 
-  const handleDateChange = (dates) => {
-    const [start, end] = dates;
-    if (!start && !end) {
-      setPayloadStartDate(null);
-      setPayloadEndDate(null);
-      setStartDate(null);
-      setEndDate(null);
-    } else {
-      setStartDate(start);
-      setEndDate(end);
-    }
-  };
-
   // Figma columns: Billing ID (status dot + id), Hours, Last Active On.
   const totalSeconds = (row) =>
     (Number(row?.total_monitoring_time) || 0) + (Number(row?.total_calling_time) || 0) + (Number(row?.total_additional_time) || 0);
   const formatHours = (sec) => {
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
-    return m ? `${h} hr ${m} min` : `${h} hr`;
+    return m ? `${h} Hr ${m} Min` : `${h} Hr`;
   };
 
   const columns = [
@@ -156,7 +123,9 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
     {
       name: "Last Active On",
       selector: (row) => row?.updatedAt || "",
-      format: (row) => (row?.updatedAt ? formatDate(row.updatedAt, "MM/dd/yyyy, hh:mm a") : "--"),
+      // Figma: "12/08/2023, 01:30 Am"
+      format: (row) =>
+        row?.updatedAt ? formatDate(row.updatedAt, "MM/dd/yyyy, hh:mm a").replace(/([AP])M$/, (_, x) => `${x}m`) : "--",
       sortable: true,
     },
   ];
@@ -177,17 +146,6 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
     }
   };
 
-  const handleNavigate = (e) => {
-    e.preventDefault();
-    if (pauseTimer === true) {
-      setTimerPauseModal(true);
-    }
-    else {
-      navigate("/createBilling", { state: patientId });
-      setTimerPauseModal(false);
-    }
-  };
-
   const navigateUserDetail = (e, row) => {
     e.preventDefault();
     navigate("/bill-status", {
@@ -196,43 +154,64 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
         coachModule: true
       }
     });
-    setTimerPauseModal(false);
   };
 
   const handleEditClick = (data) => {
     navigate("/edit-billing", { state: data?._id });
   };
 
-  const handleDateSearch = () => {
-    setPayloadStartDate(startDate);
-    setPayloadEndDate(endDate);
+  const billingRows = billingData?.billingList || [];
+  const allPending = selectedBills.length > 0 && selectedBills.every((b) => b?.status === "Pending");
+  const allReady = selectedBills.length > 0 && selectedBills.every((b) => b?.status === "Ready to Bill");
+  const resetSelection = () => {
+    setSelectedBills([]);
+    setClearSelection((v) => !v);
   };
 
-  const onCloseModal = () => {
-    setTimerPauseModal(false);
-  };
-
-  const billingRows = (billingData?.billingList || []).map((row) =>
-    readyIds.includes(row?._id) ? { ...row, status: "Ready to Bill" } : row
-  );
-
-  const handleReadyClick = () => {
-    if (!selectedBills.length) {
-      toast.info("Select at least one pending billing.");
-      return;
+  // One Figma button: "Ready for Billing" for Pending rows, "Mark as Billed" for Ready to Bill rows.
+  const handleActionClick = () => {
+    if (allReady) {
+      setBilledDate(new Date());
+      setBilledOpen(true);
+    } else if (allPending) {
+      setReadyStep("confirm");
+    } else if (!selectedBills.length) {
+      toast.info("Select pending items to mark ready, or ready items to mark billed.");
+    } else {
+      toast.info("Select only Pending items, or only Ready to Bill items.");
     }
-    setReadyStep("confirm");
   };
 
-  const handleReadyConfirm = () => {
-    setReadyIds((prev) => [...new Set([...prev, ...selectedBills.map((b) => b?._id)])]);
-    setReadyStep("success");
+  const handleReadyConfirm = async () => {
+    try {
+      await markReady({ sessionIds: selectedBills.map((b) => b?._id), actorId: coach_id, actorType: userType }).unwrap();
+      setReadyStep("success");
+      refetch();
+    } catch {
+      setReadyStep(null); // the API layer shows the error toast
+    }
   };
 
   const handleReadyClose = () => {
     setReadyStep(null);
-    setSelectedBills([]);
-    setClearSelection((v) => !v);
+    resetSelection();
+  };
+
+  const handleMarkBilled = async () => {
+    try {
+      await updateStatus({
+        status: "Billed",
+        billing_id: selectedBills.map((b) => b?._id),
+        billed_date: formatDate(billedDate, "yyyy-MM-dd"),
+        actorId: coach_id,
+        actorType: userType,
+      }).unwrap();
+      setBilledOpen(false);
+      resetSelection();
+      refetch();
+    } catch {
+      // the API layer shows the error toast
+    }
   };
 
   const filteredData = billingRows.filter((session) => {
@@ -260,48 +239,16 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
               </button>
             ))}
           </div>
-          {!showViewOnly && (
-            <div className="bl-actions">
-              {canEditBill && (
-                <button type="button" className="bl-btn fill" onClick={handleReadyClick}>
-                  Ready for Billing
-                </button>
-              )}
-              <button type="button" className="bl-btn outline" onClick={handleNavigate}>
-                Create Billing
-              </button>
-            </div>
+          {!showViewOnly && canEditBill && (
+            <button
+              type="button"
+              className="bl-btn fill"
+              disabled={markingReady || markingBilled}
+              onClick={handleActionClick}
+            >
+              {allReady ? "Mark as Billed" : "Ready for Billing"}
+            </button>
           )}
-        </div>
-        <div>
-          <div>
-            <label className="rv-label-newpractice py-2">Date Range</label>
-          </div>
-          <div className="d-flex col-4 form-group has-search-right mt-0">
-            <DatePicker
-              customInput={<BlockKeyboardInput />}
-              className="form-control input-dt"
-              placeholderText="Select Date Range"
-              dateFormat="MM/dd/yyyy"
-              selectsRange
-              maxDate={new Date()}
-              startDate={startDate}
-              endDate={endDate}
-              onChange={handleDateChange}
-              isClearable
-            />
-            <div className="ms-2 mt-0">
-              <button
-                className="border-0 add-practice"
-                style={{
-                  height: "45px"
-                }}
-                onClick={handleDateSearch}
-              > <b>
-                  Search </b>
-              </button>
-            </div>
-          </div>
         </div>
         <div className="bl-table">
           <DataTable
@@ -312,7 +259,8 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
             responsive={true}
             sortIcon={<img loading="lazy" src={Sorticon} />}
             selectableRows={canEditBill && !showViewOnly}
-            selectableRowDisabled={(row) => row?.status !== "Pending"}
+            // Virtual rows (_id null, not saved yet) can't be marked.
+            selectableRowDisabled={(row) => !row?._id || (row?.status !== "Pending" && row?.status !== "Ready to Bill")}
             onSelectedRowsChange={({ selectedRows }) => setSelectedBills(selectedRows)}
             clearSelectedRows={clearSelection}
             expandableRows
@@ -356,60 +304,34 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
 
         </div>
       </div>
-      <COffcanvas
-        className="ps-3 pe-3 pt-3 offcanvas_filter"
-        backdrop="static"
-        placement="end"
-        visible={visible}
-      >
-        <COffcanvasHeader>
-          <COffcanvasTitle>Filters</COffcanvasTitle>
-          <CCloseButton
-            className="text-reset modal-close-cross"
-            onClick={() => setVisible(false)}
-          />
-        </COffcanvasHeader>
-
-        <COffcanvasBody>
-          <div>
-            <p className="title-register">Registration Date</p>
-            <div className="form-group has-search-right">
-              <div className="form-control-feedback">
-                <img loading="lazy" src={Dateicon} />
-              </div>
-              <input type="text" className="form-control input-dt" placeholder="From" />
-            </div>
+      {/* Figma "Billing": mark the selected Ready to Bill items as billed on a date. */}
+      <CModal alignment="center" visible={billedOpen} onClose={() => setBilledOpen(false)} className="bl-modal">
+        <CModalBody>
+          <h5 className="bl-modal-title">Billing</h5>
+          <p className="bl-modal-text">You are about to mark the selected billing as billed.</p>
+          <label className="bl-modal-label">Date</label>
+          <div className="bl-modal-date">
+            <DatePicker
+              selected={billedDate}
+              onChange={(d) => d && setBilledDate(d)}
+              dateFormat="MM/dd/yyyy"
+              maxDate={new Date()}
+              customInput={<BlockKeyboardInput />}
+            />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="#007E9E" aria-hidden="true">
+              <path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2Zm12 8H5v9h14v-9Z" />
+            </svg>
           </div>
-          <div className="form-group has-search-right mt-4">
-            <div className="form-control-feedback">
-              <img loading="lazy" src={Dateicon} />
-            </div>
-            <input type="text" className="form-control input-dt" placeholder="To" />
+          <div className="bl-modal-actions">
+            <button type="button" className="bl-btn fill" disabled={markingBilled} onClick={handleMarkBilled}>
+              Mark as Billed
+            </button>
+            <button type="button" className="bl-btn outline" onClick={() => setBilledOpen(false)}>
+              Cancel
+            </button>
           </div>
-        </COffcanvasBody>
-      </COffcanvas>
-      <>
-        <CModal
-          backdrop="static"
-          alignment="center"
-          visible={timerPauseModal}
-          onClose={onCloseModal}
-          size="sm"
-
-        >
-          <CModalBody className="main-modal-body ">
-            <div>
-              <p className="text-center roboto fw-bold font-gray mb-3">{"Pause the timer before submitting !"}</p>
-
-              <div className="d-flex justify-content-center col-md-12 ">
-                <button className="modal-marked-close  fs-14 bg-white " onClick={onCloseModal}>
-                  Close
-                </button>
-              </div>
-            </div>
-          </CModalBody>
-        </CModal>
-      </>
+        </CModalBody>
+      </CModal>
       <ConfirmPopup
         visible={readyStep === "confirm"}
         variant="orange"

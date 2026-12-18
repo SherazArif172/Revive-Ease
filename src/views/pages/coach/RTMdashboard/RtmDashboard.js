@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from "react";
 import {
   CCloseButton,
+  CDropdown,
+  CDropdownItem,
+  CDropdownMenu,
+  CDropdownToggle,
+  CModal,
+  CModalBody,
   COffcanvas,
   COffcanvasBody,
   COffcanvasHeader,
@@ -12,15 +18,50 @@ import Qaz from "../../../../assets/icons/Qaz.png";
 // import Fill from "../../../../assets/icons/Fill.png";
 import userimg from "../../../../assets/icons/User.png";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faEllipsisVertical } from "@fortawesome/free-solid-svg-icons";
+import CalendarIcon from "../../../../assets/icons/calendar-new.png";
+import FilterIcon from "../../../../assets/icons/Fill.png";
+import "./RtmDashboard.scss";
 import {
   useGetAllSessionQuery,
   useGetRTMbillingQuery,
+  useSubmitRtmForBillingMutation,
+  useDeleteRtmBillingMutation,
 } from "../../../../redux/apis/billing_api";
 import { formatDate } from "../../../../utils/dateUtils";
 import BlockKeyboardInput from "../../../../utils/BlockKeyboardInput";
 import { TableSkeleton } from "../../../../Components/Skeletons/Skeletons";
 
+// Seconds -> "30hrs", "1hr 20m", "40m" (Figma shows hours in teal).
+const hoursLabel = (seconds) => {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  if (!h) return `${m}m`;
+  return `${h}${h === 1 ? "hr" : "hrs"}${m ? ` ${m}m` : ""}`;
+};
+
+// Provider shown in "List of patient" (backend sends provider_name; fall back to a populated provider).
+const providerName = (b) => {
+  if (b?.provider_name) return b.provider_name;
+  const p = b?.provider_id || b?.patient_id?.provider_id;
+  return p && typeof p === "object" ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "--" : "--";
+};
+
 const RtmDashboard = () => {
+  const navigate = useNavigate();
+  const actorType = useSelector((state) => state?.user?.userType);
+  const actorId = useSelector((state) => state?.user?.id);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [submitDone, setSubmitDone] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [submitRtm, { isLoading: submitting }] = useSubmitRtmForBillingMutation();
+  const [deleteRtm, { isLoading: deleting }] = useDeleteRtmBillingMutation();
 
 
   const [createCanva, setCreateCanva] = useState(false);
@@ -87,8 +128,8 @@ const RtmDashboard = () => {
   };
 
   const statusOptions = [
-    { label: "Ready to Bill", value: "Ready to Bill", color: "green" },
-    { label: "Pending", value: "Pending", color: "#fd7e14" },
+    { label: "Ready to Bill", value: "Ready to Bill", color: "#008764" },
+    { label: "Pending", value: "Pending", color: "#e77400" },
     { label: "Billed", value: "Billed", color: "#929292" },
   ];
 
@@ -136,215 +177,200 @@ const RtmDashboard = () => {
     return s ? s.charAt(0).toUpperCase() : "";
   };
 
+  const sortLabels = { most_recent: "Most Recent", "A-Z": "A-Z", "Z-A": "Z-A" };
+  const visibleRows = (rtmData?.data || []).filter((b) => !statusFilter || b?.status === statusFilter);
+  // Figma "Submit for billing" list = every Pending record.
+  const pendingRows = (rtmData?.data || []).filter((b) => b?.status === "Pending");
+  const pendingSeconds = pendingRows.reduce((t, b) => t + (Number(b?.overall_total_time_spent) || 0), 0);
+
+  const submitForBilling = async () => {
+    try {
+      await submitRtm({
+        status: "Ready to Bill",
+        billing_ids: pendingRows.map((b) => b?._id),
+        actorId,
+        actorType,
+      }).unwrap();
+      setSubmitOpen(false);
+      setSubmitDone(true);
+      refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || "Couldn't submit for billing");
+    }
+  };
+
+  const deleteBilling = async () => {
+    try {
+      await deleteRtm({ billing_id: confirmDelete?._id, actorId, actorType }).unwrap();
+      toast.success("Billing deleted");
+      setConfirmDelete(null);
+      refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || "Couldn't delete the billing");
+    }
+  };
+
   return (
-    <div>
-      <div className="col-12 d-flex flex-column  mb-3 mt-4 gap-3">
-        <h5 style={{ color: "green", margin: 0 }}>
-          <b>RTM Dashboard</b>
-        </h5>
-        <div className="w-100 w-md-auto d-flex justify-content-start justify-content-md-end">
-          <div
-            style={{
-              position: "relative",
-              display: "inline-block",
-              width: "100%",
-              maxWidth: "300px",
-            }}
-          >
+    <div className="rtm">
+      <div className="rtm-head">
+        <h5 className="rtm-title">RTM Dashboard</h5>
+        <div className="rtm-range">
+          <label>Date Range *</label>
+          <div className="rtm-range-input">
             <DatePicker
               customInput={<BlockKeyboardInput />}
-              className="form-control input-dt"
-              placeholderText="Select Date Range"
+              className="form-control"
+              placeholderText="MM/DD/YYYY - MM/DD/YYYY"
               dateFormat="MM/dd/yyyy"
               selectsRange
               startDate={dateRange?.startDate}
               endDate={dateRange?.endDate}
               onChange={handleDateChange}
               maxDate={new Date()}
-              isClearable
             />
+            <img src={CalendarIcon} alt="" />
           </div>
         </div>
       </div>
-      <div className="row mb-3 justify-content-center text-left g-2 g-md-3">
-        {statusOptions?.map(({ label, value, color }) => (
-          <div key={value} className="col-lg-4 col-md-6 col-sm-12 col-12">
-            <div className="card card-inverse h-100">
-              <div
-                className="card-block rounded"
-                style={{ backgroundColor: color, minHeight: "5em", height: "auto" }}
-              >
-                <h6 className="text-white m-2 mb-1" style={{ fontSize: "clamp(0.875rem, 2vw, 1rem)" }}>
-                  <b>{label}</b>
-                </h6>
-                <h1
-                  className="display-6 text-white text-end me-2 me-md-4 mb-2"
-                  style={{ fontSize: "clamp(18px, 3vw, 20px)" }}
-                >
-                  <b>{statusCounts[value]}</b>
-                </h1>
-              </div>
-            </div>
+
+      <div className="rtm-stats">
+        {statusOptions.map(({ label, value, color }) => (
+          <div key={value} className="rtm-stat" style={{ background: color }}>
+            <span>{label}</span>
+            <strong>{statusCounts[value] ?? 0}</strong>
           </div>
         ))}
       </div>
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-3">
-        <div className="font-color" />
-        <div className="d-flex flex-column flex-sm-row flex-wrap align-items-stretch  w-md-auto gap-2">
-          <div className="">
-            <FilterComponent
-              filterText={searchText}
-              onFilter={handleSearch}
-              placeholder="Search"
-            />
-          </div>
-          <div className="mb-2 mb-sm-0 position-relative">
-            <button
-              className="filter-btn d-flex align-items-center"
-              onClick={toggleDropdown}
-            >
-              <span className="me-2">Sortby</span>
-              <img loading="lazy" src={Qaz} alt="" height={14} width={14} />
-            </button>
-            {isDropdownOpen && (
-              <div className="custom-dropdown dropdown-menu show position-absolute mt-1" style={{ zIndex: 1000, right: 0 }}>
-                <button
-                  className="dropdown-item"
-                  onClick={() => handleSortChange("most_recent")}
-                >
-                  Most Recent
-                </button>
-                <button
-                  className="dropdown-item"
-                  onClick={() => handleSortChange("A-Z")}
-                >
-                  A-Z
-                </button>
-                <button
-                  className="dropdown-item"
-                  onClick={() => handleSortChange("Z-A")}
-                >
-                  Z-A
-                </button>
-              </div>
-            )}
-          </div>
-          {/* <div className="me-3 mb-2">
-            <button className="btn filter-btn d-flex align-items-center">
-              <img loading="lazy" src={Fill} alt="" height={14} width={12.26} />
-              <span className="ms-2">Filters</span>
-            </button>
-          </div> */}
-        </div>
-      </div>
-      <div className="default-container border-gray">
-        <div className="row text-left my-2 g-2 g-md-3">
-          {loading ? (
-            <div className="col-12">
-              <TableSkeleton columns={5} rows={4} />
-            </div>
-          ) : isError ? (
-            <div className="col-12">
-              <p className="noDataFound text-center py-4">Error fetching data.</p>
-            </div>
-          ) : rtmData?.data?.length === 0 ? (
-            <div className="col-12">
-              <p className="noDataFound text-center py-4">No data found.</p>
-            </div>
-          ) : (
-            rtmData?.data?.map((billing, index) => {
-              const statusColor =
-                statusOptions?.find((opt) => opt?.value === billing?.status)
-                  ?.color || "#e68045";
-              const firstName = billing?.patient_id?.first_name ?? "";
-              const middleNameRaw = billing?.patient_id?.middle_name ?? "";
-              const lastName = billing?.patient_id?.last_name ?? "";
-              const middleName =
-                middleNameRaw.length > 0
-                  ? middleNameRaw.charAt(0).toUpperCase()
-                  : "";
-              const patientName =
-                `${lastName} ${middleName} ${firstName}`.trim();
 
-              return (
-                <div
-                  key={index}
-                  className="col-xl-4 col-lg-6 col-md-6 col-sm-12 col-12"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => openDetailsModal(billing)}
-                >
-                  <div
-                    className="User-dashboard-card my-2"
-                    style={{ borderLeft: `7px solid ${statusColor}` }}
-                  >
-                    <div className="card-block bg-white shadow rounded p-3 d-flex align-items-center h-100" style={{ minHeight: "65px" }}>
-                      <div className="d-flex flex-column flex-md-row w-100 justify-content-between align-items-start align-items-md-center gap-2">
-                        <div className="d-flex align-items-center flex-grow-1 min-w-0" style={{ maxWidth: "100%" }}>
-                          <span className="pe-2 flex-shrink-0">
-                            <img
-                              loading="lazy"
-                              src={userimg}
-                              alt={patientName}
-                              className="img-fluid"
-                              style={{ height: "18px", width: "auto", maxWidth: "18px" }}
-                            />
-                          </span>
-                          <span className="fw-bold ps-2 text-truncate" style={{ fontSize: "clamp(0.875rem, 2vw, 1rem)", maxWidth: "100%" }}>
-                            {patientName}
-                          </span>
-                        </div>
-                        <div className="d-flex flex-column flex-md-row align-items-start align-items-md-end text-start text-md-end gap-1 gap-md-2 flex-shrink-0">
-                          <span style={{ color: "darkgreen", fontSize: "clamp(0.8rem, 1.8vw, 0.95rem)", whiteSpace: "nowrap" }}>
-                            {formatTime(billing?.overall_total_time_spent)}
-                          </span>
-                          <span className="divider d-none d-md-inline" style={{ fontSize: "clamp(0.75rem, 1.6vw, 0.875rem)" }}>
-                            <span>
-                              {billing.status === "Pending"
-                                ? formatDate(
-                                  billing.createdAt,
-                                  "MM/dd/yyyy"
-                                )
-                                : billing.status === "Billed"
-                                  ? formatDate(
-                                    billing.billed_at,
-                                    "MM/dd/yyyy"
-                                  )
-                                  : billing.status === "Ready to Bill"
-                                    ? formatDate(
-                                      billing.billed_at,
-                                      "MM/dd/yyyy"
-                                    )
-                                    : ""}
-                            </span>
-                          </span>
-                          <span className="d-md-none" style={{ fontSize: "clamp(0.75rem, 1.6vw, 0.875rem)", color: "#777777" }}>
-                            {billing.status === "Pending"
-                              ? formatDate(
-                                billing.createdAt,
-                                "MM/dd/yyyy"
-                              )
-                              : billing.status === "Billed"
-                                ? formatDate(
-                                  billing.billed_at,
-                                  "MM/dd/yyyy"
-                                )
-                                : billing.status === "Ready to Bill"
-                                  ? formatDate(
-                                    billing.billed_at,
-                                    "MM/dd/yyyy"
-                                  )
-                                  : ""}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
+      <div className="rtm-tools">
+        <FilterComponent filterText={searchText} onFilter={handleSearch} placeholder="Search" />
+        <div className="rtm-pop-wrap">
+          <button type="button" className="rtm-tool" onClick={toggleDropdown}>
+            Sortby <img src={Qaz} alt="" width={14} height={14} />
+          </button>
+          {isDropdownOpen && (
+            <div className="rtm-pop">
+              {Object.entries(sortLabels).map(([key, label]) => (
+                <button key={key} type="button" className={sortOption === key ? "on" : ""} onClick={() => handleSortChange(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="rtm-pop-wrap">
+          <button type="button" className="rtm-tool" onClick={() => setFilterOpen((o) => !o)}>
+            <img src={FilterIcon} alt="" width={12} height={14} /> Filters
+          </button>
+          {filterOpen && (
+            <div className="rtm-pop">
+              {[["", "All"], ...statusOptions.map((o) => [o.value, o.label])].map(([v, l]) => (
+                <button key={l} type="button" className={statusFilter === v ? "on" : ""} onClick={() => { setStatusFilter(v); setFilterOpen(false); }}>
+                  {l}
+                </button>
+              ))}
+            </div>
           )}
         </div>
       </div>
+
+      <div className="rtm-box">
+        {loading ? (
+          <TableSkeleton columns={5} rows={4} />
+        ) : isError ? (
+          <p className="noDataFound text-center py-4">Error fetching data.</p>
+        ) : visibleRows.length === 0 ? (
+          <p className="noDataFound text-center py-4">No data found.</p>
+        ) : (
+          <div className="rtm-grid">
+            {visibleRows.map((billing, index) => {
+              const color = statusOptions.find((o) => o.value === billing?.status)?.color || "#e77400";
+              const name = `${billing?.patient_id?.first_name ?? ""} ${billing?.patient_id?.last_name ?? ""}`.trim();
+              const date = billing.status === "Pending" ? billing.createdAt : billing.billed_at;
+              return (
+                <div key={billing?._id || index} className="rtm-card" onClick={() => openDetailsModal(billing)}>
+                  <i style={{ background: color }} />
+                  <img src={userimg} alt="" className="rtm-card-user" />
+                  <span className="rtm-card-name" title={name}>{name || "--"}</span>
+                  <span className="rtm-card-hrs">{hoursLabel(billing?.overall_total_time_spent)}</span>
+                  <span className="rtm-card-date">{date ? formatDate(date, "MM/dd/yyyy") : "--"}</span>
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <CDropdown variant="" direction="dropstart">
+                      <CDropdownToggle caret={false} className="rtm-more" aria-label="More actions">
+                        <FontAwesomeIcon icon={faEllipsisVertical} />
+                      </CDropdownToggle>
+                      <CDropdownMenu className="rtm-menu">
+                        <CDropdownItem onClick={() => setSubmitOpen(true)}>Submit for billing</CDropdownItem>
+                        <CDropdownItem
+                          onClick={() =>
+                            navigate("/edit-billing", { state: { patientId: billing?.patient_id?._id, billingId: billing?._id } })
+                          }
+                        >
+                          Edit
+                        </CDropdownItem>
+                        <CDropdownItem onClick={() => setConfirmDelete(billing)}>Delete</CDropdownItem>
+                      </CDropdownMenu>
+                    </CDropdown>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Figma "Submit for billing" (List of patient) */}
+      <CModal alignment="center" size="lg" visible={submitOpen} onClose={() => setSubmitOpen(false)} className="rtm-modal">
+        <CModalBody>
+          <h6 className="rtm-modal-title">List of patient</h6>
+          <div className="rtm-table">
+            <div className="rtm-tr rtm-th">
+              <span>Patient Name</span>
+              <span>Provider</span>
+              <span>Time Spent</span>
+            </div>
+            {pendingRows.length ? (
+              pendingRows.map((b) => (
+                <div key={b?._id} className="rtm-tr">
+                  <span>{`${b?.patient_id?.first_name ?? ""} ${b?.patient_id?.last_name ?? ""}`.trim() || "--"}</span>
+                  <span>{providerName(b)}</span>
+                  <span>{Math.round((Number(b?.overall_total_time_spent) || 0) / 60)} Mins</span>
+                </div>
+              ))
+            ) : (
+              <p className="noDataFound text-center py-3 m-0">No pending patients.</p>
+            )}
+          </div>
+          <div className="rtm-total">
+            Total Time Spent :&nbsp; {Math.round(pendingSeconds / 60)} minutes
+          </div>
+          <div className="rtm-modal-actions">
+            <button type="button" className="rtm-btn outline" onClick={() => setSubmitOpen(false)}>Cancel</button>
+            <button type="button" className="rtm-btn fill" disabled={!pendingRows.length || submitting} onClick={submitForBilling}>
+              Submit for billing
+            </button>
+          </div>
+        </CModalBody>
+      </CModal>
+
+      {/* Figma "Ready for Billing" success */}
+      <CModal alignment="center" visible={submitDone} onClose={() => setSubmitDone(false)} className="rtm-modal rtm-modal-sm">
+        <CModalBody className="text-center">
+          <p className="rtm-msg">Selected items were successfully marked as ready for billing.</p>
+          <button type="button" className="rtm-btn outline wide" onClick={() => setSubmitDone(false)}>Close</button>
+        </CModalBody>
+      </CModal>
+
+      <CModal alignment="center" visible={!!confirmDelete} onClose={() => setConfirmDelete(null)} className="rtm-modal rtm-modal-sm">
+        <CModalBody className="text-center">
+          <p className="rtm-msg">Delete this billing record?</p>
+          <div className="rtm-modal-actions justify-content-center">
+            <button type="button" className="rtm-btn outline" onClick={() => setConfirmDelete(null)}>Cancel</button>
+            <button type="button" className="rtm-btn fill" disabled={deleting} onClick={deleteBilling}>Delete</button>
+          </div>
+        </CModalBody>
+      </CModal>
+
       <COffcanvas
         className="ps-3 pe-3 default_offcanvas_add"
         backdrop="static"
@@ -367,10 +393,9 @@ const RtmDashboard = () => {
               <div className="mb-3">
                 <h6>
                   <b>Patient Name:</b>{" "}
-                  {`${selectedBilling?.patient_id?.last_name ?? ""
-                    } ${capitalizeFirst(
+                  {`${selectedBilling?.patient_id?.first_name ?? ""} ${capitalizeFirst(
                       selectedBilling?.patient_id?.middle_name
-                    )} ${selectedBilling?.patient_id?.first_name ?? ""}`.trim()}
+                    )} ${selectedBilling?.patient_id?.last_name ?? ""}`.trim()}
                 </h6>
                 {selectedBilling.billing_month ? (
                   <h6>
