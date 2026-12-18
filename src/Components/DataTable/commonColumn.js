@@ -1771,18 +1771,6 @@ export const columnsClinicDetailAdmin = ({ setQuestionaryModal, setRowData, sort
       </span>
     ),
     selector: (row) => `${row?.first_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.last_name || ""}`,
-    // Flagged patients get a red flag after the name.
-    cell: (row) => (
-      <span data-tag="allowRowEvents" className="d-inline-flex align-items-center gap-2">
-        {`${row?.first_name || ""} ${row?.middle_name?.charAt(0)?.toUpperCase() || ""} ${row?.last_name || ""}`.replace(/\s+/g, " ").trim()}
-        {row?.is_flagged ? (
-          <svg data-tag="allowRowEvents" width="12" height="13" viewBox="0 0 12 13" fill="#D21F1F" aria-label="Flagged">
-            <title>Flagged</title>
-            <path d="M1 0.5a0.75 0.75 0 0 1 0.75 0.75V1.5h8.6a0.5 0.5 0 0 1 0.4 0.8L8.9 4.75l1.85 2.45a0.5 0.5 0 0 1-0.4 0.8H1.75v4.25a0.75 0.75 0 0 1-1.5 0V1.25A0.75 0.75 0 0 1 1 0.5Z" />
-          </svg>
-        ) : null}
-      </span>
-    ),
     sortField: 'last_name',
     sortable: true,
   },
@@ -1862,7 +1850,14 @@ export const columnsClinicDetailAdmin = ({ setQuestionaryModal, setRowData, sort
     name: "Action",
     center: true, compact: true, grow: 0,
     cell: (row) => (
-      <div className="">
+      <div className="d-flex align-items-center">
+        {/* Flagged patient: red flag before the ⋮ */}
+        {row?.is_flagged ? (
+          <svg width="12" height="13" viewBox="0 0 12 13" fill="#D21F1F" aria-label="Flagged">
+            <title>Flagged</title>
+            <path d="M1 0.5a0.75 0.75 0 0 1 0.75 0.75V1.5h8.6a0.5 0.5 0 0 1 0.4 0.8L8.9 4.75l1.85 2.45a0.5 0.5 0 0 1-0.4 0.8H1.75v4.25a0.75 0.75 0 0 1-1.5 0V1.25A0.75 0.75 0 0 1 1 0.5Z" />
+          </svg>
+        ) : null}
         <CDropdown variant="" direction="dropstart">
           <CDropdownToggle size="sm">
             <FontAwesomeIcon
