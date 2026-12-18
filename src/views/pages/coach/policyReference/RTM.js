@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import customStyles, { customStylesBilling } from "../../../../Components/DataTable/CustomStyle";
+import customStyles, { customStylesBilling, customStylesPolicy } from "../../../../Components/DataTable/CustomStyle";
 import { useDeleteBillingPolicyMutation, useGetAllBillingPoliciesQuery, usePostBillingPoliciesMutation, useUpdateBillingPoliciesMutation, useDownloadBillingPolicyFileMutation } from "../../../../redux/apis/billingRtm_api";
 import { useSelector } from "react-redux";
 import DeleteModal from "../../../../Components/Modal/DeleteModal";
@@ -339,7 +339,7 @@ const RTM = () => {
         title="Billing Policies"
         columns={billingColumns}
         data={billingpolicyList}
-        customStyles={customStyles}
+        customStyles={userType === "coach" ? customStylesPolicy : customStyles}
         userType={userType}
         loading={billingPoliciesLoading}
         handleChangePage={handleChangePage("billing")}
@@ -356,7 +356,7 @@ const RTM = () => {
         title="RTM Guidelines"
         columns={rtmGuidelineColumn}
         data={rtmGuidelineList}
-        customStyles={customStylesBilling}
+        customStyles={userType === "coach" ? customStylesPolicy : customStylesBilling}
         userType={userType}
         loading={rtmGuidelineLoading}
         handleChangePage={handleChangePage("rtm")}
@@ -373,7 +373,7 @@ const RTM = () => {
         title="Training Resources"
         columns={trainingResourceColumns}
         data={trainingResourceList}
-        customStyles={customStylesBilling}
+        customStyles={userType === "coach" ? customStylesPolicy : customStylesBilling}
         userType={userType}
         loading={trainingresourceLoading}
         handleChangePage={handleChangePage("training")}

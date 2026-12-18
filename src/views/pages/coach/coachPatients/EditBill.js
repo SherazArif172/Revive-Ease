@@ -80,6 +80,11 @@ const EditBill = () => {
     const [reCreateBilling, { isSuccess: reCreateSuccess }] = useReCreateBillingMutation();
     const [updateStatus] = useUpdateStatusMutation();
     // Current bill status from the getretry response.
+    // Bill _id for update-status: from navigation, else from the getretry response (never a session id).
+    const billRecordId = billingId
+        ?? reduxBillingAgainData?.cancelledBill?._id
+        ?? reduxBillingAgainData?.billing?._id
+        ?? reduxBillingAgainData?.billing_id;
     const billStatus = reduxBillingAgainData?.cancelledBill?.status
         ?? reduxBillingAgainData?.billing?.status
         ?? reduxBillingAgainData?.status;
@@ -245,7 +250,11 @@ const EditBill = () => {
         // A Pending (or other non-cancelled) bill is moved on with update-status, not retry.
         const moveToReady = async () => {
             try {
-                await updateStatus({ status: "Ready to Bill", billing_id: billingId, actorId, actorType }).unwrap();
+                if (!billRecordId) {
+                    toast.error("Billing record not found.");
+                    return;
+                }
+                await updateStatus({ status: "Ready to Bill", billing_id: billRecordId, actorId, actorType }).unwrap();
                 setConfirmModal(false);
                 refetch();
                 navigate(-1);

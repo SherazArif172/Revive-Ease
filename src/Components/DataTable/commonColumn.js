@@ -14,6 +14,39 @@ import UserPlus from "../../assets/icons/user-plus.png";
 import { formatDate, formatDateOnly } from "../../utils/dateUtils";
 import ActionCell from "./ActionCell";
 
+// ---- Coach > Policy Reference (Figma): shared bits ----
+const prText = (v) => (
+  <span title={v || ""} data-tag="allowRowEvents" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+    {v || "--"}
+  </span>
+);
+const prStatus = (row) =>
+  row?.status === "active" ? (
+    <span style={{ color: "#11A018", fontWeight: 600 }}>Active</span>
+  ) : (
+    <span style={{ color: "#D21F1F", fontWeight: 600 }}>In-active</span>
+  );
+// Figma ⋮ menu: Delete, Edit, Activate/De-activate.
+const prActions = (onDelete, onEdit, onStatus) => ({
+  name: "Action",
+  center: true,
+  compact: true,
+  width: "118px",
+  cell: (row) => (
+    // portal: render the menu on <body> so the table's rounded/overflow box doesn't cut it off.
+    <CDropdown variant="" direction="dropstart" portal>
+      <CDropdownToggle size="sm" caret={false} aria-label="Actions">
+        <FontAwesomeIcon icon={faEllipsis} rotation={90} size="lg" style={{ color: "#4A4A4A" }} />
+      </CDropdownToggle>
+      <CDropdownMenu className="pr-menu">
+        <CDropdownItem onClick={() => onDelete(row)}>Delete</CDropdownItem>
+        {row?.status === "active" ? <CDropdownItem onClick={() => onEdit(row)}>Edit</CDropdownItem> : null}
+        <CDropdownItem onClick={() => onStatus(row)}>Activate/De-activate</CDropdownItem>
+      </CDropdownMenu>
+    </CDropdown>
+  ),
+});
+
 export const createColumns = (
   handleDelete,
   setDetails,
@@ -24,6 +57,39 @@ export const createColumns = (
   handleStatusChange,
   handleDownload
 ) => {
+  // Coach (Figma): Document Name, Description, Created By, Status, Created On, Action.
+  if (userType === "coach") {
+    return [
+      {
+        name: "Document Name",
+        selector: (row) => row.document_name,
+        sortable: true,
+        cell: (row) =>
+          row?.file ? (
+            <span title="Download" style={{ cursor: "pointer" }} onClick={() => handleDownload && handleDownload(row)}>
+              {row?.document_name || "--"}
+            </span>
+          ) : (
+            prText(row?.document_name)
+          ),
+      },
+      { name: "Description", selector: (row) => row.description, sortable: true, grow: 2, cell: (row) => prText(row?.description) },
+      { name: "Created By", selector: (row) => row.created_by, sortable: true, cell: (row) => prText(row?.created_by) },
+      { name: "Status", selector: (row) => row.status, sortable: true, cell: prStatus },
+      { name: "Created On", selector: (row) => row.createdAt, sortable: true, cell: (row) => formatDate(row?.createdAt, "MM/dd/yyyy") },
+      prActions(
+        handleDelete,
+        (row) => {
+          setDetails(row);
+          setIsEditMode(true);
+          setEditId(row?._id);
+          setCreateModal(true);
+        },
+        handleStatusChange
+      ),
+    ];
+  }
+
   const columns = [
     {
       name: "Document Name",
@@ -157,6 +223,27 @@ export const createColumns = (
 };
 
 export const createColumnsPatientUsefull = (handleDelete, handleEdit, type, userType, handleStatusChange) => {
+  // Coach (Figma): Title, Created On (Activity: Uploaded On; Tips with time), Created By, Status, Action.
+  if (userType === "coach") {
+    const when = (row) => row?.created_on || row?.createdAt;
+    return [
+      { name: "Title", selector: (row) => row.title, sortable: true, grow: 3, cell: (row) => prText(row?.title) },
+      {
+        name: type === "activity" ? "Uploaded On" : "Created On",
+        selector: when,
+        sortable: true,
+        grow: type === "tips" ? 1.4 : 1,
+        cell: (row) => formatDate(when(row), type === "tips" ? "MM/dd/yyyy, h:mm a" : "MM/dd/yyyy"),
+      },
+      { name: "Created By", selector: (row) => row.created_by, sortable: true, cell: (row) => prText(row?.created_by) },
+      { name: "Status", selector: (row) => row.status, sortable: true, cell: prStatus },
+      prActions(
+        (row) => handleDelete(row, type),
+        (row) => handleEdit(row, type),
+        (row) => handleStatusChange(row, type)
+      ),
+    ];
+  }
   const columns = [
     {
       name: "Title",

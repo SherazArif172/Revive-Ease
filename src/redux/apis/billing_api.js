@@ -268,9 +268,11 @@ export const billingApi = createApi({
             },
         }),
         getCallLogs: builder.query({
-            query: ({ searchText, page, limit, coach_id }) => {
+            query: ({ searchText, page, limit, coach_id, fromDate, toDate }) => {
                 const params = new URLSearchParams();
                 if (searchText) params.append("searchPatient", searchText);
+                if (fromDate) params.append("fromDate", fromDate);
+                if (toDate) params.append("toDate", toDate);
                 if (page) params.append("page", page);
                 if (limit) params.append("limit", limit);
                 return `/coach/get-call-logs/${coach_id}?${params.toString()}`;

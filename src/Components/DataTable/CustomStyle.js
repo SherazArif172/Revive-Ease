@@ -624,3 +624,16 @@ export const customStylesBillingWithCpt = {
     },
   },
 };
+// Coach > Policy Reference (Figma): teal header, 41px rows, regular grey text.
+export const customStylesPolicy = {
+  table: { style: { borderRadius: "8px" } },
+  headRow: { style: { minHeight: "48px", backgroundColor: "#007E9E", borderRadius: "8px 8px 0 0" } },
+  headCells: {
+    style: {
+      color: "white", fontSize: "14px", fontWeight: "500",
+      paddingLeft: "26px", paddingRight: "12px", borderRight: "1px solid rgba(255,255,255,0.6)",
+    },
+  },
+  rows: { style: { minHeight: "41px", fontSize: "14px", fontWeight: "400", color: "#4A4A4A", borderBottom: "1px solid #E9E9E9" } },
+  cells: { style: { paddingLeft: "26px", paddingRight: "12px" } },
+};

@@ -201,7 +201,10 @@ const Billing = ({ patientId, showViewOnly, coachIfExist }) => {
     try {
       await updateStatus({
         status: "Billed",
-        billing_id: selectedBills.map((b) => b?._id),
+        // One bill -> billing_id, several -> billing_ids (backend accepts both).
+        ...(selectedBills.length === 1
+          ? { billing_id: selectedBills[0]?._id }
+          : { billing_ids: selectedBills.map((b) => b?._id) }),
         billed_date: formatDate(billedDate, "yyyy-MM-dd"),
         actorId: coach_id,
         actorType: userType,

@@ -1,0 +1,31 @@
+.cl {
+  margin-top: 20px; background: #fff; border-radius: 10px; padding: 16px;
+  &-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  &-title { color: #0b4f1d; font-size: 18px; font-weight: 600; margin: 0; }
+  &-tools { display: flex; align-items: center; gap: 16px; > :first-child { width: 274px; } }
+  &-pop-wrap { position: relative; }
+  &-filter {
+    height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); font-size: 16px; color: #8a8a8a;
+    display: flex; align-items: center; gap: 8px;
+    img { opacity: 0.55; }
+    &.on { color: #f88200; img { opacity: 1; } }
+  }
+  &-pop {
+    position: absolute; right: 0; top: 44px; z-index: 1000; width: 240px; background: #fff;
+    border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14); padding: 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    label { font-size: 13px; font-weight: 600; color: #1a1a1a; margin: 0; }
+    .react-datepicker-wrapper { width: 100%; }
+    .form-control { height: 34px; font-size: 13px; }
+  }
+  &-pop-actions {
+    display: flex; gap: 8px; margin-top: 4px;
+    button { flex: 1; height: 32px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+    .outline { background: #fff; border: 1px solid #f88200; color: #f88200; }
+    .fill { background: #f88200; border: 1px solid #f88200; color: #fff; }
+  }
+  &-table { border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden; }
+  &-cell { display: inline-flex; align-items: center; gap: 10px; min-width: 0; > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  &-remark { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

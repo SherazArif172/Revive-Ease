@@ -51,6 +51,9 @@ const providerName = (b) => {
   return p && typeof p === "object" ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "--" : "--";
 };
 
+// Billing record id (some rows come back without one: nothing to edit/delete yet).
+const billingIdOf = (b) => b?._id ?? b?.billing_id ?? null;
+
 const RtmDashboard = () => {
   const navigate = useNavigate();
   const actorType = useSelector((state) => state?.user?.userType);
@@ -187,7 +190,7 @@ const RtmDashboard = () => {
     try {
       await submitRtm({
         status: "Ready to Bill",
-        billing_ids: pendingRows.map((b) => b?._id),
+        billing_ids: pendingRows.map(billingIdOf).filter(Boolean),
         actorId,
         actorType,
       }).unwrap();
@@ -201,7 +204,13 @@ const RtmDashboard = () => {
 
   const deleteBilling = async () => {
     try {
-      await deleteRtm({ billing_id: confirmDelete?._id, actorId, actorType }).unwrap();
+      const billingId = billingIdOf(confirmDelete);
+      if (!billingId) {
+        toast.error("This patient has no billing record yet.");
+        setConfirmDelete(null);
+        return;
+      }
+      await deleteRtm({ billing_id: billingId, actorId, actorType }).unwrap();
       toast.success("Billing deleted");
       setConfirmDelete(null);
       refetch();
@@ -288,7 +297,7 @@ const RtmDashboard = () => {
               const name = `${billing?.patient_id?.first_name ?? ""} ${billing?.patient_id?.last_name ?? ""}`.trim();
               const date = billing.status === "Pending" ? billing.createdAt : billing.billed_at;
               return (
-                <div key={billing?._id || index} className="rtm-card" onClick={() => openDetailsModal(billing)}>
+                <div key={billingIdOf(billing) || index} className="rtm-card" onClick={() => openDetailsModal(billing)}>
                   <i style={{ background: color }} />
                   <img src={userimg} alt="" className="rtm-card-user" />
                   <span className="rtm-card-name" title={name}>{name || "--"}</span>
@@ -301,14 +310,22 @@ const RtmDashboard = () => {
                       </CDropdownToggle>
                       <CDropdownMenu className="rtm-menu">
                         <CDropdownItem onClick={() => setSubmitOpen(true)}>Submit for billing</CDropdownItem>
+                        {/* Edit / Delete need a billing record */}
                         <CDropdownItem
+                          disabled={!billingIdOf(billing)}
                           onClick={() =>
-                            navigate("/edit-billing", { state: { patientId: billing?.patient_id?._id, billingId: billing?._id } })
+                            navigate("/edit-billing", { state: { patientId: billing?.patient_id?._id, billingId: billingIdOf(billing) } })
                           }
                         >
                           Edit
                         </CDropdownItem>
-                        <CDropdownItem onClick={() => setConfirmDelete(billing)}>Delete</CDropdownItem>
+                        {/* Backend: only unbilled records can be deleted */}
+                        <CDropdownItem
+                          disabled={!billingIdOf(billing) || billing?.status === "Billed"}
+                          onClick={() => setConfirmDelete(billing)}
+                        >
+                          Delete
+                        </CDropdownItem>
                       </CDropdownMenu>
                     </CDropdown>
                   </div>
@@ -331,7 +348,7 @@ const RtmDashboard = () => {
             </div>
             {pendingRows.length ? (
               pendingRows.map((b) => (
-                <div key={b?._id} className="rtm-tr">
+                <div key={billingIdOf(b) || b?.patient_id?._id} className="rtm-tr">
                   <span>{`${b?.patient_id?.first_name ?? ""} ${b?.patient_id?.last_name ?? ""}`.trim() || "--"}</span>
                   <span>{providerName(b)}</span>
                   <span>{Math.round((Number(b?.overall_total_time_spent) || 0) / 60)} Mins</span>

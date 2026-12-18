@@ -1,10 +1,4 @@
-import {
-  CCloseButton,
-  COffcanvas,
-  COffcanvasBody,
-  COffcanvasHeader,
-  COffcanvasTitle,
-} from "@coreui/react";
+import { COffcanvas } from "@coreui/react";
 import { TablePagination } from "@mui/material";
 import React, { useState } from "react";
 import DataTable from "../../../../Components/DataTable/DataTable";
@@ -12,44 +6,34 @@ import { useSelector } from "react-redux";
 import Addbutton from "../../../../assets/icons/plus.png";
 import Sorticon from "../../../../assets/icons/sort.png";
 import { createColumnsPatientUsefull } from "../../../../Components/DataTable/commonColumn";
-import { customStylesChill } from "../../../../Components/DataTable/CustomStyle";
+import { customStylesChill, customStylesPolicy } from "../../../../Components/DataTable/CustomStyle";
 import DeleteModal from "../../../../Components/Modal/DeleteModal";
 import {
-  useAddActivityMutation,
   useDeleteActivityMutation,
   useGetAllActivityQuery,
   useUpdateActivityMutation,
 } from "../../../../redux/apis/activity_api";
 import {
-  useAddChillMutation,
   useDeleteChillMutation,
   useGetAllChillQuery,
   useUpdateChillMutation,
-  useGetCategoryVideoQuery
 } from "../../../../redux/apis/chill_api";
 import {
-  useAddLearnMutation,
   useDeleteLearnMutation,
   useGetAllLearnQuery,
   useUpdateLearnMutation,
 } from "../../../../redux/apis/learn_api";
 import {
-  useAddTipsMutation,
   useDeleteTipsMutation,
   useGetAllTipsQuery,
   useUpdateTipsMutation
 } from "../../../../redux/apis/tips_api";
-import ActivitySection from "./ActivitySection";
-import ActivitySectionEdit from "./ActivitySectionEdit";
-import ChillSection from "./ChillSection";
-import ChillSectionEdit from "./ChillSectionEdit";
-import LearnSection from "./LearnSection";
-import LearnSectionEdit from "./LearnSectionEdit";
-import TipsSection from "./TipsSection";
-import TipsSectionEdit from "./TipsSectionEdit";
-import { skipToken } from "@reduxjs/toolkit/query";
+import ResourceForm from "./ResourceForm";
 
 
+
+// Figma section names for the coach screen.
+const FIGMA_TITLES = { Relax: "Chill", Move: "Activity", Learn: "Learn", Tips: "Tips" };
 
 const PatientUseful = () => {
   const id = useSelector((state) => state?.user?.id);
@@ -66,11 +50,7 @@ const PatientUseful = () => {
     (state) => state?.allPatientUseFullResources?.tipsData
   );
   const userType = useSelector((state) => state?.user?.userType);
-
-  const categoryVideoList = useSelector(
-    (state) => state?.allPatientUseFullResources?.categoryData?.data || []
-  );
-
+  const isCoach = userType === "coach";
 
   const subHeaderComponentMemo = "";
   const [createCanva, setCreateCanva] = useState(false);
@@ -79,55 +59,11 @@ const PatientUseful = () => {
   const [editCanva, setEditCanva] = useState(false);
   const [selectedRow, setSelectedRow] = useState(null);
   const [selectedData, setSelectedData] = useState(null);
-  const [errors, setErrors] = useState({});
   const [pagination, setPagination] = useState({
     Chill: { page: 1, rowsPerPage: 10 },
     Activity: { page: 1, rowsPerPage: 10 },
     Learn: { page: 1, rowsPerPage: 10 },
     Tips: { page: 1, rowsPerPage: 10 },
-  });
-
-  const [formData, setFormData] = useState({
-    chillTitle: "",
-    body_part: [],
-    chillVideoUrl: "",
-    chillThumbnail: "",
-    description: "",
-    thumbnailPreview: null
-  });
-
-  const [activityFormData, setActivityFormData] = useState({
-    title: "",
-    body_part: [],
-    videoURL: "",
-    description: "",
-    additionalText: "",
-    quotedText: "",
-    quickTip: "",
-    thumbnailPreview: null
-  });
-
-
-  const [learnFormData, setLearnFormData] = useState({
-    title: "",
-    subtitle: "",
-    bodyText: "",
-    description: "",
-    body_part: [],
-    footerText: "",
-    ctaLabelText: "",
-    videoTitle: "",
-    videoSubtitle: "",
-    videoURL: "",
-    addFooter: false,
-    addVideo: true,
-    thumbnailPreview: null
-  });
-
-  const [tipsFormData, setTipsFormData] = useState({
-    title: "",
-    sub_title: "",
-    body_text: "",
   });
 
   // eslint-disable-next-line no-unused-vars
@@ -137,29 +73,6 @@ const PatientUseful = () => {
     actorId: id,
     actorType: userType
   }, { refetchOnMountOrArgChange: true });
-  const [addChill, { isSuccess: chillSuccess, isLoading: chillLoading }] =
-    useAddChillMutation();
-
-  // Map section to category for API call
-  const getCategoryForAPI = (section) => {
-    if (section === "Relax") return "Chill";
-    if (section === "Move") return "Activity";
-    if (section === "Learn") return "Learn";
-    if (section === "Tips") return "Tips";
-    // For edit mode (lowercase)
-    if (section === "chill") return "Chill";
-    if (section === "activity") return "Activity";
-    if (section === "learn") return "Learn";
-    if (section === "tips") return "Tips";
-    return section.charAt(0).toUpperCase() + section.slice(1);
-  };
-
-  // eslint-disable-next-line no-unused-vars
-  const { data: videoList, isLoading, isError } = useGetCategoryVideoQuery(
-    selectedSection ? { category: getCategoryForAPI(selectedSection), body_part: activityFormData?.body_part } : skipToken, {
-    refetchOnMountOrArgChange: false,
-  }, { skip: !selectedSection }
-  );
 
   const [deleteChill] = useDeleteChillMutation();
   const [updateChill] = useUpdateChillMutation();
@@ -172,10 +85,6 @@ const PatientUseful = () => {
     actorType: userType
   }, { refetchOnMountOrArgChange: true });
   const [deleteActivity] = useDeleteActivityMutation();
-  const [
-    addActivity,
-    { isSuccess: addActivitySuccess, isLoading: addActivityLoading },
-  ] = useAddActivityMutation();
   const [updateActivity] = useUpdateActivityMutation();
 
   // eslint-disable-next-line no-unused-vars
@@ -186,8 +95,6 @@ const PatientUseful = () => {
     actorType: userType
     }, { refetchOnMountOrArgChange: true });
   const [deleteLearn] = useDeleteLearnMutation();
-  const [addLearn, { isSuccess: learnSuccess, isLoading: learnLoading }] =
-    useAddLearnMutation();
   const [updateLearn] = useUpdateLearnMutation();
 
   // eslint-disable-next-line no-unused-vars
@@ -198,31 +105,7 @@ const PatientUseful = () => {
     actorType: userType
   }, { refetchOnMountOrArgChange: true });
   const [deleteTips] = useDeleteTipsMutation();
-  const [addTips, { isSuccess: tipSuccess, isLoading: tipLoading }] =
-    useAddTipsMutation();
   const [updateTips] = useUpdateTipsMutation();
-
-
-
-  const bodyPartList = [
-    "Any",
-    "Head",
-    "Neck",
-    "Shoulder",
-    "Fingers",
-    "Hip",
-    "Upper Arm",
-    "Lower Arm",
-    "Elbow",
-    "Hand",
-    "Upper Back",
-    "Lower Back",
-    "Upper Leg",
-    "Knee",
-    "Lower Leg",
-    "Foot",
-    "Abdomen"
-  ];
 
 
 
@@ -253,6 +136,17 @@ const PatientUseful = () => {
         page: 1,
       },
     }));
+  };
+
+  // Section name ("Relax"/"Move"/...) or edit type ("chill"/...) -> form type.
+  const TYPE_OF = { Relax: "chill", Move: "activity", Learn: "learn", Tips: "tips" };
+  const formType = TYPE_OF[selectedSection] || selectedSection;
+  const sectionCount = (type) =>
+    ({ chill: chillData?.totalRecords, activity: activityData?.totalRecords, learn: learnData?.totalRecords, tips: tipsData?.totalRecords }[type]);
+  const closeForm = () => {
+    setCreateCanva(false);
+    setEditCanva(false);
+    setSelectedData(null);
   };
 
   const handleEdit = (row, section) => {
@@ -370,50 +264,6 @@ const PatientUseful = () => {
     deleteTips({ id: rowId, actorId: id, actorType: userType });
   };
 
-  const onclose = () => {
-    setCreateCanva(false);
-    setErrors({});
-    setEditCanva(false);
-    setFormData({
-      chillTitle: "",
-      body_part: [],
-      chillVideoUrl: "",
-      chillThumbnail: "",
-      description: "",
-      thumbnailPreview: null
-    });
-    setActivityFormData({
-      title: "",
-      body_part: [],
-      videoURL: "",
-      description: "",
-      additionalText: "",
-      quotedText: "",
-      quickTip: "",
-      thumbnailPreview: null
-    });
-    setLearnFormData({
-      title: "",
-      subtitle: "",
-      bodyText: "",
-      description: "",
-      body_part: [],
-      footerText: "",
-      ctaLabelText: "",
-      videoTitle: "",
-      videoSubtitle: "",
-      videoURL: "",
-      addFooter: false,
-      addVideo: false,
-      thumbnailPreview: null
-
-    });
-    setTipsFormData({
-      title: '',
-      sub_title: '',
-      body_text: ''
-    });
-  };
 
 
   return (
@@ -428,31 +278,25 @@ const PatientUseful = () => {
                 ? learnData?.data ?? []
                 : tipsData?.data ?? [];
         return (
-          <div className="mt-4" key={section}>
-            <div className="d-flex justify-content-between">
-              <h6>
-                <strong>{section}</strong>
-              </h6>
-              {userType !== "coach" ? (
-                <button
-                  className="add-bt-wid-def d-flex align-items-center"
-                  onClick={() => handleCreateNewClick(section)}
-
-                >
-                  <>
-                    <img
-                      loading="lazy"
-                      src={Addbutton}
-                      height={14}
-                      width={14}
-                      className="ms-1"
-                    />
-                    <span className="ms-2">Add New</span>
-                  </>
-                </button>
-              ) : null}
+          <div className={isCoach ? "pr-section" : "mt-4"} key={section}>
+            <div className="d-flex justify-content-between align-items-center">
+              {isCoach ? (
+                <h6 className="pr-section-title">{FIGMA_TITLES[section] || section}</h6>
+              ) : (
+                <h6>
+                  <strong>{section}</strong>
+                </h6>
+              )}
+              {/* Figma: coaches see "Add New" too */}
+              <button
+                className={isCoach ? "pr-add" : "add-bt-wid-def d-flex align-items-center"}
+                onClick={() => handleCreateNewClick(section)}
+              >
+                <img loading="lazy" src={Addbutton} height={14} width={14} className="ms-1" alt="" />
+                <span className="ms-2">Add New</span>
+              </button>
             </div>
-            <div className="mt-3">
+            <div className={isCoach ? "pr-table" : "mt-3"}>
               <DataTable
                 columns={
                   section === "Relax"
@@ -473,7 +317,7 @@ const PatientUseful = () => {
                         ? isLearnLoading
                         : isTipLoading
                 }
-                customStyles={customStylesChill}
+                customStyles={isCoach ? customStylesPolicy : customStylesChill}
                 subHeaderComponent={subHeaderComponentMemo}
                 responsive
                 sortIcon={<img loading="lazy" src={Sorticon} />}
@@ -510,79 +354,24 @@ const PatientUseful = () => {
         );
       })}
 
+      {/* Figma "ADD New" / "ADD Tip" sheet (also used for Edit) */}
       <COffcanvas
-        className="ps-3 pe-3 pb-5 default_offcanvas_add"
+        className="rf-sheet"
         backdrop="static"
         placement="bottom"
-        visible={createCanva}
-        style={{ height: "550px" }}
-        onHide={onclose}
+        visible={createCanva || editCanva}
+        onHide={closeForm}
       >
-        <COffcanvasBody>
-          <div>
-            {selectedSection === "Relax" && (
-              <ChillSection
-                formData={formData}
-                setFormData={setFormData}
-                addChill={addChill}
-                id={id}
-                setCreateCanva={setCreateCanva}
-                chillSuccess={chillSuccess}
-                chillLoading={chillLoading}
-                categoryVideoList={categoryVideoList}
-                bodyPartList={bodyPartList}
-                errors={errors}
-                setErrors={setErrors}
-                userType={userType}
-              />
-            )}
-            {selectedSection === "Move" && (
-              <ActivitySection
-                activityFormData={activityFormData}
-                setActivityFormData={setActivityFormData}
-                addActivity={addActivity}
-                id={id}
-                setCreateCanva={setCreateCanva}
-                addActivitySuccess={addActivitySuccess}
-                addActivityLoading={addActivityLoading}
-                categoryVideoList={categoryVideoList}
-                bodyPartList={bodyPartList}
-                errors={errors}
-                setErrors={setErrors}
-                userType={userType}
-              />
-            )}
-            {selectedSection === "Learn" && (
-              <LearnSection
-                learnFormData={learnFormData}
-                setLearnFormData={setLearnFormData}
-                addLearn={addLearn}
-                id={id}
-                setCreateCanva={setCreateCanva}
-                learnSuccess={learnSuccess}
-                learnLoading={learnLoading}
-                categoryVideoList={categoryVideoList}
-                bodyPartList={bodyPartList}
-                errors={errors}
-                setErrors={setErrors}
-              />
-            )}
-            {selectedSection === "Tips" && (
-              <TipsSection
-                tipsFormData={tipsFormData}
-                id={id}
-                setTipsFormData={setTipsFormData}
-                addTips={addTips}
-                setCreateCanva={setCreateCanva}
-                tipSuccess={tipSuccess}
-                tipLoading={tipLoading}
-                errors={errors}
-                setErrors={setErrors}
-                userType={userType}
-              />
-            )}
-          </div>
-        </COffcanvasBody>
+        {(createCanva || editCanva) && (
+          <ResourceForm
+            key={`${formType}-${editCanva ? selectedData?._id : "new"}`}
+            type={formType}
+            row={editCanva ? selectedData : null}
+            hierarchyCount={(sectionCount(formType) || 0) + (editCanva ? 0 : 1)}
+            learnItems={learnData?.data || []}
+            onDone={closeForm}
+          />
+        )}
       </COffcanvas>
 
       <DeleteModal
@@ -591,76 +380,6 @@ const PatientUseful = () => {
         deleteModal={isDeleteModalOpen}
         content={selectedRow?.content}
       />
-      <COffcanvas
-        className="ps-3 pe-3 default_offcanvas_edit border"
-        backdrop="static"
-        placement="bottom"
-        visible={editCanva}
-        style={{ height: "550px" }}
-        onHide={onclose}
-      >
-        <COffcanvasHeader>
-          <COffcanvasTitle className="pt-4">
-            Edit {`${selectedSection === "tips" ? "Tip" : selectedSection === "chill" ? "Relax" : selectedSection === "activity" ? "Move" : selectedSection === "learn" ? "Learn" : "Tip"}`}
-          </COffcanvasTitle>
-          <CCloseButton
-            className="text-reset modal-close-cross"
-            onClick={() => {
-              setEditCanva(false);
-              setSelectedData(null);
-            }}
-          />
-        </COffcanvasHeader>
-        <COffcanvasBody>
-          <div>
-            {selectedSection === "chill" && (
-              <ChillSectionEdit
-                selectedRow={selectedData}
-                setEditCanva={setEditCanva}
-                id={id}
-                categoryVideoList={categoryVideoList}
-                bodyPartList={bodyPartList}
-                errors={errors}
-                setErrors={setErrors}
-
-              />
-            )}
-            {selectedSection === "activity" && (
-              <ActivitySectionEdit
-                selectedRow={selectedData}
-                setEditCanva={setEditCanva}
-                id={id}
-                categoryVideoList={categoryVideoList}
-                bodyPartList={bodyPartList}
-                errors={errors}
-                setErrors={setErrors}
-
-              />
-            )}
-            {selectedSection === "learn" && (
-              <LearnSectionEdit
-                selectedRow={selectedData}
-                setEditCanva={setEditCanva}
-                id={id}
-                key={selectedData?._id || "new"}
-                categoryVideoList={categoryVideoList}
-                bodyPartList={bodyPartList}
-                errors={errors}
-                setErrors={setErrors}
-
-
-
-              />
-            )}
-            {selectedSection === "tips" && (
-              <TipsSectionEdit
-                selectedRow={selectedData}
-                setEditCanva={setEditCanva}
-              />
-            )}
-          </div>
-        </COffcanvasBody>
-      </COffcanvas>
     </>
   );
 };
